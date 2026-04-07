@@ -1,0 +1,3 @@
+packages:
+  - "apps/game-studio/*"
+  - "packages/game-studio/*"
