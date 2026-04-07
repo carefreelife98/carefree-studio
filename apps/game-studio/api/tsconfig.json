@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "./dist",
     "rootDir": "./src",
@@ -8,9 +8,9 @@
   },
   "include": ["src"],
   "references": [
-    { "path": "../../packages/shared" },
-    { "path": "../../packages/scraper-adapters" },
-    { "path": "../../packages/gentity-core" },
-    { "path": "../../packages/craftity-core" }
+    { "path": "../../../packages/game-studio/shared" },
+    { "path": "../../../packages/game-studio/scraper-adapters" },
+    { "path": "../../../packages/game-studio/gentity-core" },
+    { "path": "../../../packages/game-studio/craftity-core" }
   ]
 }

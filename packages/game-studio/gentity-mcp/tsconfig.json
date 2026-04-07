@@ -1,13 +1,12 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "./dist",
     "rootDir": "./src"
   },
   "include": ["src"],
   "references": [
-    { "path": "../shared" },
     { "path": "../gentity-core" },
-    { "path": "../scraper-adapters" }
+    { "path": "../shared" }
   ]
 }
