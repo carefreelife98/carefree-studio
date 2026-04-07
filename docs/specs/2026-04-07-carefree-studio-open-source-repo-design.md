@@ -2,7 +2,7 @@
 
 **날짜**: 2026-04-07
 **상태**: 설계 완료
-**목표**: supercent + CarefreeHub의 Studio 코드를 통합하여 독립 PUBLIC 오픈소스 레포로 분리
+**목표**: 기존 비공개 레포의 Studio 코드를 통합하여 독립 PUBLIC 오픈소스 레포로 분리
 
 ---
 
@@ -11,8 +11,8 @@
 Carefree Studio는 AI 기반 게임 디자인 플랫폼으로, 시장 분석(Gentity) → PRD 생성(Buildity) → 게임 코드 생성(Craftity)의 3단계 파이프라인을 제공한다.
 
 현재 코드가 두 개의 비공개 레포에 분산되어 있다:
-- **supercent**: Gentity(core/CLI/MCP) + Buildity + Scraper + Shared + 설계 문서
-- **CarefreeHub**: Gentity + Buildity + **Craftity** + 블로그/포트폴리오
+- **private-repo-a**: Gentity(core/CLI/MCP) + Buildity + Scraper + Shared + 설계 문서
+- **private-repo-b**: Gentity + Buildity + **Craftity** + 블로그/포트폴리오
 
 이를 `carefree-studio`라는 단일 PUBLIC 레포로 통합하여 오픈소스화한다.
 
@@ -46,7 +46,7 @@ carefree-studio/
 │       ├── gentity-cli/                # CLI 도구 (@carefree-studio/gentity-cli)
 │       └── gentity-mcp/                # MCP 서버 (@carefree-studio/gentity-mcp)
 ├── docs/
-│   ├── carefree-studio-design.md       # 제품 설계 문서 (supercent에서)
+│   ├── carefree-studio-design.md       # 제품 설계 문서
 │   └── specs/                          # 기능별 설계 문서
 ├── LICENSE                             # MIT
 ├── README.md                           # 오픈소스 README (영문)
@@ -94,13 +94,13 @@ npm 패키지 이름은 현재와 동일하게 유지 (폴더 구조로만 계�
 | CarefreeHub/apps/studio-api | apps/game-studio/api |
 | CarefreeHub/apps/studio-web | apps/game-studio/web |
 
-### supercent에서 병합 (고유 코드)
+### private-repo-a에서 병합 (고유 코드)
 
 | 소스 | 대상 |
 |------|------|
-| supercent/packages/gentity-cli | packages/game-studio/gentity-cli |
-| supercent/packages/gentity-mcp | packages/game-studio/gentity-mcp |
-| supercent/docs/carefree-studio-design.md | docs/carefree-studio-design.md |
+| private-repo-a/packages/gentity-cli | packages/game-studio/gentity-cli |
+| private-repo-a/packages/gentity-mcp | packages/game-studio/gentity-mcp |
+| private-repo-a/docs/carefree-studio-design.md | docs/carefree-studio-design.md |
 
 ---
 
@@ -138,9 +138,9 @@ npm 패키지 이름은 현재와 동일하게 유지 (폴더 구조로만 계�
 - `packages/craftity-core/` → `packages/game-studio/craftity-core/`
 - `packages/scraper-adapters/` → `packages/game-studio/scraper-adapters/`
 
-### Phase 3: supercent 고유 코드 병합
+### Phase 3: private-repo-a 고유 코드 병합
 
-supercent에서 다음 코드를 복사 (히스토리 보존이 어려우므로 단일 커밋으로):
+private-repo-a에서 다음 코드를 복사 (히스토리 보존이 어려우므로 단일 커밋으로):
 - `packages/gentity-cli/` → `packages/game-studio/gentity-cli/`
 - `packages/gentity-mcp/` → `packages/game-studio/gentity-mcp/`
 - `docs/carefree-studio-design.md` → `docs/carefree-studio-design.md`
@@ -214,7 +214,7 @@ MIT
 - [ ] `.env` 파일 제거 (`.env.example`만 포함)
 - [ ] API 키/시크릿 하드코딩 여부 확인
 - [ ] 내부 서버 URL (Cloudflare Tunnel 등) 제거
-- [ ] supercent/회사명 참조 제거
+- [ ] 내부 회사명 참조 제거
 - [ ] 데이터베이스 접속 정보 제거
 - [ ] Docker 이미지의 개인 레지스트리 참조 제거
 
