@@ -5,19 +5,17 @@ export { createLlmModel } from "./llm/factory.js"
 export { logger } from "./logger.js"
 export { withRetry } from "./retry.js"
 export { buildCraftityGraph } from "./graph.js"
+export { validateAndFix } from "./utils/ast-validate.utils.js"
+export type { CraftityGraphDeps } from "./graph.js"
 
-import type {
-  CraftityRequest,
-  CraftityResult,
-  GeneratedFile,
-} from "@carefree-studio/shared"
+import type { GeneratedFile, ValidationError } from "@carefree-studio/shared"
 import type { NodeEventEmitter } from "@carefree-studio/shared"
 import { createNoopEmitter } from "./events/emitter.js"
 import { buildCraftityGraph } from "./graph.js"
-import type { AstValidateDeps } from "./nodes/ast-validate.node.js"
+import type { CraftityRequest, CraftityResult } from "@carefree-studio/shared"
 
 export interface CraftityDeps {
-  validateFn: (files: GeneratedFile[]) => Promise<import("@carefree-studio/shared").ValidationError[]>
+  validateFn: (files: GeneratedFile[]) => Promise<ValidationError[]>
 }
 
 export async function craft(
@@ -26,9 +24,8 @@ export async function craft(
   emitter: NodeEventEmitter = createNoopEmitter(),
 ): Promise<CraftityResult> {
   const llmConfig = request.llm ?? { provider: "openai", model: "gpt-4.1" }
-  const astValidateDeps: AstValidateDeps = { validateFn: deps.validateFn }
 
-  const graph = buildCraftityGraph(emitter, astValidateDeps, llmConfig)
+  const graph = buildCraftityGraph(emitter, deps, llmConfig)
 
   const finalState = await graph.invoke({
     request,

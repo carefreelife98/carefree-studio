@@ -11,13 +11,15 @@ import type {
   GeneratedFile,
   ValidationResult,
   CraftityResult,
+  ValidationError,
 } from "@carefree-studio/shared"
 import { ParsePrdNode } from "./nodes/parse-prd.node.js"
 import { DesignStructureNode } from "./nodes/design-structure.node.js"
 import { SetupAssetsNode } from "./nodes/setup-assets.node.js"
-import { GenerateFilesNode } from "./nodes/generate-files.node.js"
-import { AstValidateNode } from "./nodes/ast-validate.node.js"
-import type { AstValidateDeps } from "./nodes/ast-validate.node.js"
+import { GenerateFoundationsNode } from "./nodes/generate-foundations.node.js"
+import { GenerateObjectsNode } from "./nodes/generate-objects.node.js"
+import { GenerateScenesNode } from "./nodes/generate-scenes.node.js"
+import { GenerateEntryNode } from "./nodes/generate-entry.node.js"
 import { FinalizeNode } from "./nodes/finalize.node.js"
 
 const DEFAULT_CRAFTITY_LLM_CONFIG: LlmConfig = {
@@ -25,15 +27,25 @@ const DEFAULT_CRAFTITY_LLM_CONFIG: LlmConfig = {
   model: "gpt-4.1",
 }
 
+export interface CraftityGraphDeps {
+  validateFn: (files: GeneratedFile[]) => Promise<ValidationError[]>
+}
+
 const CraftityAnnotation = Annotation.Root({
   // Input
   request: Annotation<CraftityRequest>,
-  // Nodes
+  // Phase outputs
   parsedPrd: Annotation<ParsedPrd>,
   design: Annotation<ProjectDesign>,
   assets: Annotation<AssetManifest>,
-  files: Annotation<GeneratedFile[]>,
-  validation: Annotation<ValidationResult>,
+  foundationFiles: Annotation<GeneratedFile[]>,
+  foundationValidation: Annotation<ValidationResult>,
+  objectFiles: Annotation<GeneratedFile[]>,
+  objectValidation: Annotation<ValidationResult>,
+  sceneFiles: Annotation<GeneratedFile[]>,
+  sceneValidation: Annotation<ValidationResult>,
+  entryFiles: Annotation<GeneratedFile[]>,
+  entryValidation: Annotation<ValidationResult>,
   result: Annotation<CraftityResult>,
   // Meta
   llmCallCount: Annotation<number>,
@@ -44,14 +56,16 @@ type CraftityState = typeof CraftityAnnotation.State
 
 export function buildCraftityGraph(
   emitter: NodeEventEmitter,
-  deps: AstValidateDeps,
+  deps: CraftityGraphDeps,
   llmConfig: LlmConfig = DEFAULT_CRAFTITY_LLM_CONFIG
 ) {
   const parsePrd = new ParsePrdNode(emitter, "craftity", llmConfig)
   const designStructure = new DesignStructureNode(emitter, "craftity", llmConfig)
   const setupAssets = new SetupAssetsNode(emitter, "craftity", llmConfig)
-  const generateFiles = new GenerateFilesNode(emitter, "craftity", llmConfig)
-  const astValidate = new AstValidateNode(emitter, "craftity", llmConfig, deps)
+  const generateFoundations = new GenerateFoundationsNode(emitter, "craftity", llmConfig, deps)
+  const generateObjects = new GenerateObjectsNode(emitter, "craftity", llmConfig, deps)
+  const generateScenes = new GenerateScenesNode(emitter, "craftity", llmConfig, deps)
+  const generateEntry = new GenerateEntryNode(emitter, "craftity", llmConfig, deps)
   const finalize = new FinalizeNode(emitter, "craftity")
 
   const graph = new StateGraph(CraftityAnnotation)
@@ -76,34 +90,75 @@ export function buildCraftityGraph(
         llmCallCount: (state.llmCallCount ?? 0) + 1,
       }
     })
-    .addNode("generate-files", async (state: CraftityState) => {
-      const result = await generateFiles.execute({
+    .addNode("generate-foundations", async (state: CraftityState) => {
+      const result = await generateFoundations.execute({
         prd: state.parsedPrd,
         design: state.design,
         assets: state.assets,
       })
       return {
-        files: result,
+        foundationFiles: result.files,
+        foundationValidation: result.validation,
         llmCallCount: (state.llmCallCount ?? 0) + 1,
       }
     })
-    .addNode("ast-validate", async (state: CraftityState) => {
-      const result = await astValidate.execute({ files: state.files })
+    .addNode("generate-objects", async (state: CraftityState) => {
+      const result = await generateObjects.execute({
+        design: state.design,
+        assets: state.assets,
+        foundationFiles: state.foundationFiles,
+      })
       return {
-        files: result.files,
-        validation: result.validation,
+        objectFiles: result.files,
+        objectValidation: result.validation,
+        llmCallCount: (state.llmCallCount ?? 0) + 1,
+      }
+    })
+    .addNode("generate-scenes", async (state: CraftityState) => {
+      const result = await generateScenes.execute({
+        prd: state.parsedPrd,
+        design: state.design,
+        assets: state.assets,
+        previousFiles: [...state.foundationFiles, ...state.objectFiles],
+      })
+      return {
+        sceneFiles: result.files,
+        sceneValidation: result.validation,
+        llmCallCount: (state.llmCallCount ?? 0) + 1,
+      }
+    })
+    .addNode("generate-entry", async (state: CraftityState) => {
+      const result = await generateEntry.execute({
+        design: state.design,
+        assets: state.assets,
+        previousFiles: [
+          ...state.foundationFiles,
+          ...state.objectFiles,
+          ...state.sceneFiles,
+        ],
+      })
+      return {
+        entryFiles: result.files,
+        entryValidation: result.validation,
         llmCallCount: (state.llmCallCount ?? 0) + 1,
       }
     })
     .addNode("finalize", async (state: CraftityState) => {
       const executionTimeMs = Date.now() - (state.startTimeMs ?? Date.now())
+      const allFiles = [
+        ...state.foundationFiles,
+        ...state.objectFiles,
+        ...state.sceneFiles,
+        ...state.entryFiles,
+      ]
+      const validation = state.entryValidation
       const result = await finalize.execute({
-        files: state.files,
+        files: allFiles,
         assets: state.assets,
         design: state.design,
-        validation: state.validation,
+        validation,
         gameTitle: state.parsedPrd.title,
-        llmProvider: (state.request.llm?.provider ?? llmConfig.provider),
+        llmProvider: state.request.llm?.provider ?? llmConfig.provider,
         executionTimeMs,
         llmCallCount: state.llmCallCount ?? 0,
       })
@@ -112,9 +167,11 @@ export function buildCraftityGraph(
     .addEdge(START, "parse-prd")
     .addEdge("parse-prd", "design-structure")
     .addEdge("design-structure", "setup-assets")
-    .addEdge("setup-assets", "generate-files")
-    .addEdge("generate-files", "ast-validate")
-    .addEdge("ast-validate", "finalize")
+    .addEdge("setup-assets", "generate-foundations")
+    .addEdge("generate-foundations", "generate-objects")
+    .addEdge("generate-objects", "generate-scenes")
+    .addEdge("generate-scenes", "generate-entry")
+    .addEdge("generate-entry", "finalize")
     .addEdge("finalize", END)
 
   return graph.compile()
