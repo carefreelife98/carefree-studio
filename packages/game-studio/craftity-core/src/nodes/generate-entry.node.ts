@@ -1,11 +1,9 @@
 // src/nodes/generate-entry.node.ts
 
-import { HumanMessage, SystemMessage } from "@langchain/core/messages"
 import { BaseNode } from "./base.node.js"
 import { createLlmModel, type LlmModel } from "../llm/factory.js"
-import { buildGenerateFilePrompt } from "../prompts/system-prompts.js"
 import { validateAndFix } from "../utils/ast-validate.utils.js"
-import { stripMarkdownCodeBlock } from "../utils/strip-markdown.js"
+import { generateSingleFile } from "../utils/generate-file.utils.js"
 import type {
   NodeCompleteSummary,
   NodeEventEmitter,
@@ -68,12 +66,8 @@ export class GenerateEntryNode extends BaseNode<GenerateEntryInput, GenerateEntr
       .map((f) => `=== ${f.path} ===\n${f.content}`)
       .join("\n\n")
 
-    const mainFile = await this.generateSingleFile(
-      "src/main.ts",
-      mainDescription,
-      prevDeps,
-      assetManifestStr,
-      4
+    const mainFile = await generateSingleFile(
+      this.model, "src/main.ts", mainDescription, prevDeps, assetManifestStr, 4
     )
 
     this.emitProgress("Phase 4: 생성 완료, 검증 중", 60)
@@ -97,35 +91,5 @@ export class GenerateEntryNode extends BaseNode<GenerateEntryInput, GenerateEntr
       fileCount: result.files.length,
       passed: result.validation.passed,
     }
-  }
-
-  private async generateSingleFile(
-    filePath: string,
-    description: string,
-    dependencies: string,
-    assetManifest: string,
-    phase: number
-  ): Promise<GeneratedFile> {
-    this.emitProgress(`생성 중: ${filePath}`, -1)
-
-    const systemPrompt = buildGenerateFilePrompt(phase, description, dependencies, assetManifest)
-    const response = await this.model.invoke([
-      new SystemMessage(systemPrompt),
-      new HumanMessage(
-        `Generate the complete TypeScript source file for: ${filePath}\n\nOutput ONLY pure TypeScript code — no markdown code blocks, no backticks, no explanations.`
-      ),
-    ])
-
-    const raw =
-      typeof response.content === "string"
-        ? response.content
-        : Array.isArray(response.content)
-          ? response.content
-              .filter((block): block is { type: "text"; text: string } => "type" in block && block.type === "text")
-              .map((block) => block.text)
-              .join("")
-          : ""
-
-    return { path: filePath, content: stripMarkdownCodeBlock(raw) }
   }
 }

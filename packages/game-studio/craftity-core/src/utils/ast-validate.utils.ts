@@ -2,6 +2,7 @@
 
 import { AST_VALIDATE_FIX_PROMPT } from "../prompts/system-prompts.js"
 import { stripMarkdownCodeBlock } from "./strip-markdown.js"
+import { extractTextContent } from "./generate-file.utils.js"
 import type { LlmModel } from "../llm/factory.js"
 import type { GeneratedFile, ValidationError, ValidationResult } from "@carefree-studio/shared"
 
@@ -16,8 +17,6 @@ export interface ValidateAndFixParams {
   model: LlmModel
   /** Max file-level fix attempts per cycle (default 2) */
   maxFileFixAttempts?: number
-  /** Max phase-level regeneration attempts (default 1) — not used in utility, caller handles regen */
-  maxPhaseRegenAttempts?: number
   /** Optional progress callback */
   onProgress?: (message: string) => void
 }
@@ -112,18 +111,7 @@ export async function validateAndFix(params: ValidateAndFixParams): Promise<Vali
         { role: "user", content: userMessage },
       ])
 
-      const rawContent =
-        typeof response.content === "string"
-          ? response.content
-          : Array.isArray(response.content)
-            ? response.content
-                .filter((c): c is { type: "text"; text: string } =>
-                  typeof c === "object" && c !== null && "type" in c && c.type === "text"
-                )
-                .map((c) => c.text)
-                .join("")
-            : ""
-
+      const rawContent = extractTextContent(response.content as string | Array<Record<string, unknown>>)
       const fixedContent = stripMarkdownCodeBlock(rawContent)
 
       currentFiles = currentFiles.map((f) =>

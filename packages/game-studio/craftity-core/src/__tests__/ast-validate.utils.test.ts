@@ -38,7 +38,6 @@ describe("validateAndFix", () => {
       validateFn,
       model: llmModel,
       maxFileFixAttempts: 2,
-      maxPhaseRegenAttempts: 1,
     })
 
     expect(result.validation.passed).toBe(true)
@@ -72,7 +71,6 @@ describe("validateAndFix", () => {
       validateFn,
       model: llmModel,
       maxFileFixAttempts: 2,
-      maxPhaseRegenAttempts: 1,
     })
 
     expect(result.validation.passed).toBe(true)

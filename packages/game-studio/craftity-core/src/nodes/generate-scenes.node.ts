@@ -1,11 +1,9 @@
 // src/nodes/generate-scenes.node.ts
 
-import { HumanMessage, SystemMessage } from "@langchain/core/messages"
 import { BaseNode } from "./base.node.js"
 import { createLlmModel, type LlmModel } from "../llm/factory.js"
-import { buildGenerateFilePrompt } from "../prompts/system-prompts.js"
 import { validateAndFix } from "../utils/ast-validate.utils.js"
-import { stripMarkdownCodeBlock } from "../utils/strip-markdown.js"
+import { generateSingleFile } from "../utils/generate-file.utils.js"
 import type {
   NodeCompleteSummary,
   NodeEventEmitter,
@@ -61,23 +59,19 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
     let accumulatedSceneDeps = prevDeps
 
     // Fixed scenes: Boot → Menu → Game (sequential — each depends on previous)
-    const bootFile = await this.generateSingleFile(
-      "src/scenes/BootScene.ts",
+    const bootFile = await generateSingleFile(
+      this.model, "src/scenes/BootScene.ts",
       "BootScene: 게임 초기화 씬. 기하 도형으로 애셋 생성 후 MenuScene으로 전환한다.",
-      accumulatedSceneDeps,
-      assetManifestStr,
-      3
+      accumulatedSceneDeps, assetManifestStr, 3
     )
     sceneFiles.push(bootFile)
     accumulatedSceneDeps += `\n\n=== src/scenes/BootScene.ts ===\n${bootFile.content}`
     this.emitProgress("Phase 3: BootScene 생성됨", 20)
 
-    const menuFile = await this.generateSingleFile(
-      "src/scenes/MenuScene.ts",
+    const menuFile = await generateSingleFile(
+      this.model, "src/scenes/MenuScene.ts",
       "MenuScene: 타이틀과 시작 버튼을 표시하는 메뉴 씬. 버튼 클릭 시 GameScene으로 전환한다.",
-      accumulatedSceneDeps,
-      assetManifestStr,
-      3
+      accumulatedSceneDeps, assetManifestStr, 3
     )
     sceneFiles.push(menuFile)
     accumulatedSceneDeps += `\n\n=== src/scenes/MenuScene.ts ===\n${menuFile.content}`
@@ -91,12 +85,9 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
       "게임 종료 시 MenuScene 또는 다음 씬으로 전환한다.",
     ].join("\n")
 
-    const gameFile = await this.generateSingleFile(
-      "src/scenes/GameScene.ts",
-      gameSceneDescription,
-      accumulatedSceneDeps,
-      assetManifestStr,
-      3
+    const gameFile = await generateSingleFile(
+      this.model, "src/scenes/GameScene.ts",
+      gameSceneDescription, accumulatedSceneDeps, assetManifestStr, 3
     )
     sceneFiles.push(gameFile)
     accumulatedSceneDeps += `\n\n=== src/scenes/GameScene.ts ===\n${gameFile.content}`
@@ -108,12 +99,9 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
 
     for (let i = 0; i < additionalScenes.length; i++) {
       const scene = additionalScenes[i]
-      const file = await this.generateSingleFile(
-        `src/scenes/${scene.name}.ts`,
-        scene.description,
-        accumulatedSceneDeps,
-        assetManifestStr,
-        3
+      const file = await generateSingleFile(
+        this.model, `src/scenes/${scene.name}.ts`,
+        scene.description, accumulatedSceneDeps, assetManifestStr, 3
       )
       sceneFiles.push(file)
       accumulatedSceneDeps += `\n\n=== src/scenes/${scene.name}.ts ===\n${file.content}`
@@ -142,35 +130,5 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
       fileCount: result.files.length,
       passed: result.validation.passed,
     }
-  }
-
-  private async generateSingleFile(
-    filePath: string,
-    description: string,
-    dependencies: string,
-    assetManifest: string,
-    phase: number
-  ): Promise<GeneratedFile> {
-    this.emitProgress(`생성 중: ${filePath}`, -1)
-
-    const systemPrompt = buildGenerateFilePrompt(phase, description, dependencies, assetManifest)
-    const response = await this.model.invoke([
-      new SystemMessage(systemPrompt),
-      new HumanMessage(
-        `Generate the complete TypeScript source file for: ${filePath}\n\nOutput ONLY pure TypeScript code — no markdown code blocks, no backticks, no explanations.`
-      ),
-    ])
-
-    const raw =
-      typeof response.content === "string"
-        ? response.content
-        : Array.isArray(response.content)
-          ? response.content
-              .filter((block): block is { type: "text"; text: string } => "type" in block && block.type === "text")
-              .map((block) => block.text)
-              .join("")
-          : ""
-
-    return { path: filePath, content: stripMarkdownCodeBlock(raw) }
   }
 }

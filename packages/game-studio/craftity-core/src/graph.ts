@@ -92,7 +92,6 @@ export function buildCraftityGraph(
     })
     .addNode("generate-foundations", async (state: CraftityState) => {
       const result = await generateFoundations.execute({
-        prd: state.parsedPrd,
         design: state.design,
         assets: state.assets,
       })

@@ -21,18 +21,7 @@ vi.mock("@langchain/anthropic", () => {
 
 import { GenerateFoundationsNode } from "../nodes/generate-foundations.node.js"
 import { createNoopEmitter } from "../events/emitter.js"
-import type { ParsedPrd, ProjectDesign, AssetManifest, GeneratedFile, ValidationError } from "@carefree-studio/shared"
-
-const mockPrd: ParsedPrd = {
-  title: "Test Game",
-  overview: "A test",
-  coreLoop: "Tap",
-  monetization: "Free",
-  targetUser: "Casual",
-  artStyle: "Pixel",
-  techSpec: "Phaser 3",
-  kpiMetrics: "DAU",
-}
+import type { ProjectDesign, AssetManifest, GeneratedFile, ValidationError } from "@carefree-studio/shared"
 
 const mockDesign: ProjectDesign = {
   scenes: [],
@@ -59,7 +48,6 @@ describe("GenerateFoundationsNode", () => {
     const node = new GenerateFoundationsNode(emitter, "craftity", llmConfig, { validateFn })
 
     const result = await node.execute({
-      prd: mockPrd,
       design: mockDesign,
       assets: mockAssets,
     })
