@@ -4,10 +4,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 // ── Mock @langchain/openai BEFORE importing anything that uses it ─────────────
 vi.mock("@langchain/openai", () => {
-  // Structured-output mock data keyed by which node call it is.
-  // withStructuredOutput().invoke() is called by parse-prd, design-structure, setup-assets.
-  // model.invoke() is called by generate-files and ast-validate (for fixes).
-
   const mockParsedPrd = {
     title: "Test Game",
     overview: "A simple test game",
@@ -21,12 +17,7 @@ vi.mock("@langchain/openai", () => {
 
   const mockProjectDesign = {
     scenes: [
-      {
-        name: "GameScene",
-        fileName: "src/scenes/GameScene.ts",
-        description: "Main gameplay scene",
-        publicMethods: ["start", "stop"],
-      },
+      { name: "GameScene", fileName: "src/scenes/GameScene.ts", description: "Main gameplay", publicMethods: ["start"] },
     ],
     objects: [],
     typeDefinitions: "export interface GameState { score: number }",
@@ -36,22 +27,12 @@ vi.mock("@langchain/openai", () => {
   const mockAssetManifest = {
     palette: ["#1a1a2e", "#4488ff"],
     placeholders: [
-      {
-        name: "playerSprite",
-        shape: "rectangle" as const,
-        color: "#4488ff",
-        width: 32,
-        height: 32,
-        role: "player",
-      },
+      { name: "playerSprite", shape: "rectangle" as const, color: "#4488ff", width: 32, height: 32, role: "player" },
     ],
   }
 
-  // Plain text returned by model.invoke() (generate-files phase)
   const mockGeneratedCode = "export const placeholder = true;"
 
-  // Each withStructuredOutput call returns an object with invoke that cycles
-  // through the mock responses for parse-prd → design-structure → setup-assets.
   let structuredCallIndex = 0
   const structuredResponses = [mockParsedPrd, mockProjectDesign, mockAssetManifest]
 
@@ -64,9 +45,7 @@ vi.mock("@langchain/openai", () => {
   }))
 
   const mockInvoke = vi.fn(() =>
-    Promise.resolve({
-      content: mockGeneratedCode,
-    })
+    Promise.resolve({ content: mockGeneratedCode })
   )
 
   const MockChatOpenAI = vi.fn().mockImplementation(() => ({
@@ -127,6 +106,9 @@ describe("craft() — integration smoke test", () => {
     expect(filePaths).toContain("tsconfig.json")
     expect(filePaths).toContain("vite.config.ts")
     expect(filePaths).toContain("index.html")
+    expect(filePaths).toContain("src/types/index.ts")
+    expect(filePaths).toContain("src/config/constants.ts")
+    expect(filePaths).toContain("src/main.ts")
 
     // Validation passed (mock validateFn returns no errors)
     expect(result.validation.passed).toBe(true)
@@ -138,7 +120,7 @@ describe("craft() — integration smoke test", () => {
     expect(typeof result.meta.llmCallCount).toBe("number")
     expect(result.meta.llmCallCount).toBeGreaterThan(0)
 
-    // validateFn was called at least once
-    expect(mockValidateFn).toHaveBeenCalledTimes(1)
+    // validateFn is called 3 times (foundations, scenes, entry — objects node skips when design.objects is empty)
+    expect(mockValidateFn).toHaveBeenCalledTimes(3)
   })
 })
