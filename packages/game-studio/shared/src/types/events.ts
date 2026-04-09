@@ -62,8 +62,10 @@ export type NodeCompleteSummary =
   | { kind: "parse"; conceptTitle: string }
   | { kind: "design-structure"; sceneCount: number; objectCount: number }
   | { kind: "setup-assets"; paletteCount: number; placeholderCount: number }
-  | { kind: "generate"; fileCount: number }
-  | { kind: "ast-validate"; passed: boolean; attempt: number; errorCount: number }
+  | { kind: "generate-foundations"; fileCount: number; passed: boolean }
+  | { kind: "generate-objects"; fileCount: number; passed: boolean }
+  | { kind: "generate-scenes"; fileCount: number; passed: boolean }
+  | { kind: "generate-entry"; fileCount: number; passed: boolean }
   | { kind: "finalize"; totalFiles: number; passed: boolean }
 
 export type ErrorCode =
