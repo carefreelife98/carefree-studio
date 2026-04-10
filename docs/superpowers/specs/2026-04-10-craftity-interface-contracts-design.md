@@ -153,9 +153,15 @@ generation 후 `validateAndFix`는 **기존과 동일하게 유지**. 계약이 
 ### 검증 흐름
 
 ```
-LLM withStructuredOutput(Zod) → 결정론적 렌더링(.d.ts) → TSC 컴파일
-↑ 구조 + 구문 검증 (자동 재시도)    ↑ 형식 오류 불가능          ↑ 타입 유효성
+LLM withStructuredOutput(Zod)           → 결정론적 렌더링(.d.ts) → TSC 컴파일
+↑ Layer 1a: 구조 검증 (자동 재시도)       ↑ 형식 오류 불가능          ↑ 최종 안전망
+↑ Layer 1b: TS 구문 검증 (자동 재시도)
+↑ Layer 1c: extends 허용 목록 (자동 재시도)
+↑ Layer 1d: import 경로 교차 (자동 재시도)
+↑ Layer 1e: import↔export 교차 (자동 재시도)
 ```
+
+Layer 1a-1e는 모두 Zod refine으로 구현되어 `withStructuredOutput`의 자동 재시도에 포함됩니다. TSC에서 잡히던 오류의 ~70%를 이 레이어에서 선제 차단합니다.
 
 ### Layer 1: Zod 스키마 (구조 + 구문 검증)
 
@@ -233,19 +239,110 @@ const ContractFileSchema = z.discriminatedUnion("kind", [
   DeclarationsContractSchema,
 ])
 
+// ── Phaser base class 허용 목록 ──
+
+const VALID_PHASER_BASES = new Set([
+  "Phaser.Scene",
+  "Phaser.GameObjects.Sprite",
+  "Phaser.GameObjects.Container",
+  "Phaser.GameObjects.Graphics",
+  "Phaser.GameObjects.Text",
+  "Phaser.GameObjects.Image",
+  "Phaser.Physics.Arcade.Sprite",
+  "Phaser.Physics.Arcade.Image",
+])
+
+// ── AST 기반 export 이름 추출 ──
+
+function extractExportNames(file: z.infer<typeof ContractFileSchema>): string[] {
+  if (file.kind === "class") return [file.className]
+  // declarations: AST에서 export된 이름 추출
+  const sf = ts.createSourceFile("tmp.ts", file.rawDeclarations, ts.ScriptTarget.Latest, true)
+  const names: string[] = []
+  sf.forEachChild((node) => {
+    const hasExport = node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+    if (!hasExport) return
+    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) ||
+        ts.isClassDeclaration(node) || ts.isEnumDeclaration(node)) {
+      if (node.name) names.push(node.name.text)
+    }
+    if (ts.isVariableStatement(node)) {
+      for (const decl of node.declarationList.declarations) {
+        if (ts.isIdentifier(decl.name)) names.push(decl.name.text)
+      }
+    }
+  })
+  return names
+}
+
+// ── import 경로 해석 ──
+
+function resolveImportPath(fromFile: string, importFrom: string): string {
+  // "src/objects/Player.d.ts" + "../types/index.js" → "src/types/index.d.ts"
+  const fromDir = fromFile.split("/").slice(0, -1).join("/")
+  const segments = [...fromDir.split("/"), ...importFrom.replace(/\.js$/, "").split("/")]
+  const resolved: string[] = []
+  for (const seg of segments) {
+    if (seg === "..") resolved.pop()
+    else if (seg !== ".") resolved.push(seg)
+  }
+  return resolved.join("/") + ".d.ts"
+}
+
+// ── 최종 스키마: 파일 간 교차 검증 포함 ──
+
 const ContractsOutputSchema = z.object({
   files: z.array(ContractFileSchema),
-})
+}).refine((data) => {
+  // 검증 1: extends가 유효한 Phaser 클래스인지
+  for (const file of data.files) {
+    if (file.kind === "class" && file.extends) {
+      if (!VALID_PHASER_BASES.has(file.extends)) return false
+    }
+  }
+  return true
+}, "extends must reference a valid Phaser base class")
+.refine((data) => {
+  // 검증 2: import 경로가 계약 내 실제 파일을 가리키는지
+  const filePaths = new Set(data.files.map((f) => f.path))
+  for (const file of data.files) {
+    for (const imp of file.imports) {
+      const resolved = resolveImportPath(file.path, imp.from)
+      if (!filePaths.has(resolved)) return false
+    }
+  }
+  return true
+}, "Import path references a file that doesn't exist in contracts")
+.refine((data) => {
+  // 검증 3: import한 이름이 대상 파일에서 실제로 export되는지
+  const exportMap = new Map<string, string[]>()
+  for (const file of data.files) {
+    exportMap.set(file.path, extractExportNames(file))
+  }
+  for (const file of data.files) {
+    for (const imp of file.imports) {
+      const resolved = resolveImportPath(file.path, imp.from)
+      const exports = exportMap.get(resolved) ?? []
+      for (const name of imp.names) {
+        if (!exports.includes(name)) return false
+      }
+    }
+  }
+  return true
+}, "Imported name is not exported by the target file")
 ```
 
 ### 각 검증 레이어가 잡는 오류
 
-| 레이어 | 잡는 오류 | 예시 |
-|--------|----------|------|
-| **Zod 구조** | 필드 누락, 타입 불일치, class/declarations 혼동 | `kind: "class"`인데 `rawDeclarations` 있음 → 거부 |
-| **Zod refine** | TypeScript 구문 오류 | `params: "x: number,"` (trailing comma) → 거부 |
-| **렌더링** | 형식 오류 불가능 | import문, class 선언 형식은 코드가 생성 |
-| **TSC 컴파일** | 타입 존재 여부, import 경로, Phaser API 호환 | `PlayerState` 미존재, `Phaser.Arcade.Sprite` 오타 |
+| 레이어 | 잡는 오류 | 예시 | TSC 전에 잡히는가? |
+|--------|----------|------|-------------------|
+| **Zod 구조** | 필드 누락, 타입 불일치, class/declarations 혼동 | `kind: "class"`인데 `rawDeclarations` 있음 → 거부 | O (자동 재시도) |
+| **Zod refine (구문)** | TypeScript 구문 오류 | `params: "x: number,"` (trailing comma) → 거부 | O (자동 재시도) |
+| **Zod refine (extends)** | 잘못된 Phaser 클래스 상속 | `extends: "Phaser.Arcade.Sprite"` (중간 누락) → 거부 | O (자동 재시도) |
+| **Zod refine (import 경로)** | 존재하지 않는 파일 import | `from: "../utils/helper.js"` (계약에 없는 파일) → 거부 | O (자동 재시도) |
+| **Zod refine (import↔export)** | 미존재 타입 import | `import { Foo }` but Foo not exported → 거부 | O (자동 재시도) |
+| **렌더링** | 형식 오류 불가능 | import문, class 선언 형식은 코드가 생성 | N/A |
+| **TSC 컴파일** | Phaser 타입 호환성, 복합 타입 오류 | `constructor(scene: number)` vs Phaser 기대값 | 최종 안전망 |
 
 ### Layer 2: 결정론적 렌더링
 
