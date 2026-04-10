@@ -70,6 +70,7 @@ describe("GenerateScenesNode", () => {
       design: mockDesign,
       assets: mockAssets,
       previousFiles,
+      contracts: [],
     })
 
     // 3 fixed (Boot, Menu, Game) + 1 additional (ResultScene)

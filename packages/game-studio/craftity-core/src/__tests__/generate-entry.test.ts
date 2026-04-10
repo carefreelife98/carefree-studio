@@ -60,6 +60,7 @@ describe("GenerateEntryNode", () => {
       design: mockDesign,
       assets: mockAssets,
       previousFiles,
+      contracts: [],
     })
 
     expect(result.files).toHaveLength(1)

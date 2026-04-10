@@ -50,6 +50,7 @@ describe("GenerateFoundationsNode", () => {
     const result = await node.execute({
       design: mockDesign,
       assets: mockAssets,
+      contracts: [],
     })
 
     expect(result.files).toHaveLength(2)

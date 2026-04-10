@@ -31,10 +31,69 @@ vi.mock("@langchain/openai", () => {
     ],
   }
 
+  const mockContractsResponse = {
+    files: [
+      {
+        kind: "declarations",
+        path: "src/types/index.d.ts",
+        imports: [],
+        rawDeclarations: "export interface GameState { score: number }",
+      },
+      {
+        kind: "declarations",
+        path: "src/config/constants.d.ts",
+        imports: [],
+        rawDeclarations: "export declare const GAME_WIDTH: number",
+      },
+      {
+        kind: "class",
+        path: "src/scenes/BootScene.d.ts",
+        imports: [],
+        className: "BootScene",
+        extends: "Phaser.Scene",
+        constructorParams: "",
+        publicMethods: [
+          { name: "preload", params: "", returnType: "void" },
+          { name: "create", params: "", returnType: "void" },
+          { name: "update", params: "time: number, delta: number", returnType: "void" },
+        ],
+        publicProperties: [],
+      },
+      {
+        kind: "class",
+        path: "src/scenes/MenuScene.d.ts",
+        imports: [],
+        className: "MenuScene",
+        extends: "Phaser.Scene",
+        constructorParams: "",
+        publicMethods: [
+          { name: "preload", params: "", returnType: "void" },
+          { name: "create", params: "", returnType: "void" },
+          { name: "update", params: "time: number, delta: number", returnType: "void" },
+        ],
+        publicProperties: [],
+      },
+      {
+        kind: "class",
+        path: "src/scenes/GameScene.d.ts",
+        imports: [{ names: ["GameState"], from: "../types/index.js" }],
+        className: "GameScene",
+        extends: "Phaser.Scene",
+        constructorParams: "",
+        publicMethods: [
+          { name: "preload", params: "", returnType: "void" },
+          { name: "create", params: "", returnType: "void" },
+          { name: "update", params: "time: number, delta: number", returnType: "void" },
+        ],
+        publicProperties: [],
+      },
+    ],
+  }
+
   const mockGeneratedCode = "export const placeholder = true;"
 
   let structuredCallIndex = 0
-  const structuredResponses = [mockParsedPrd, mockProjectDesign, mockAssetManifest]
+  const structuredResponses = [mockParsedPrd, mockProjectDesign, mockAssetManifest, mockContractsResponse]
 
   const mockWithStructuredOutput = vi.fn(() => ({
     invoke: vi.fn(() => {
@@ -120,7 +179,7 @@ describe("craft() — integration smoke test", () => {
     expect(typeof result.meta.llmCallCount).toBe("number")
     expect(result.meta.llmCallCount).toBeGreaterThan(0)
 
-    // validateFn is called 3 times (foundations, scenes, entry — objects node skips when design.objects is empty)
-    expect(mockValidateFn).toHaveBeenCalledTimes(3)
+    // validateFn called: 1 (contracts) + 1 (foundations) + 0 (objects, empty) + 1 (scenes) + 1 (entry) = 4
+    expect(mockValidateFn).toHaveBeenCalledTimes(4)
   })
 })
