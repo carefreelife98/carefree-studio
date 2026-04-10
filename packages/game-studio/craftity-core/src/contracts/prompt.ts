@@ -31,6 +31,8 @@ These contracts will be used to guide code generation — each file MUST impleme
 8. Import paths MUST use .js extension and resolve to another contract file.
 9. Every imported name MUST be exported by the target file.
 10. No circular imports between files.
+11. Service classes are plain TypeScript classes (NO Phaser extends). They have kind: "class" with NO extends field.
+12. Service classes import ONLY from src/types/index.js and src/config/constants.js — never from Phaser or other objects/scenes.
 
 ${PHASER_BEST_PRACTICES}
 
@@ -70,6 +72,9 @@ export function buildContractsHumanPrompt(
   lines.push("- src/config/constants.d.ts (kind: declarations)")
   for (const obj of design.objects) {
     lines.push(`- src/objects/${obj.name}.d.ts (kind: class, extends appropriate Phaser class)`)
+  }
+  for (const svc of design.services) {
+    lines.push(`- src/services/${svc.name}.d.ts (kind: class, NO extends — plain TS class)`)
   }
   lines.push("- src/scenes/BootScene.d.ts (kind: class, extends Phaser.Scene)")
   lines.push("- src/scenes/MenuScene.d.ts (kind: class, extends Phaser.Scene)")
