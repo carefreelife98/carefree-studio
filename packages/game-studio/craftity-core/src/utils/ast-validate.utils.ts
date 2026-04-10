@@ -1,7 +1,7 @@
 // src/utils/ast-validate.utils.ts
 
 import { AST_VALIDATE_FIX_PROMPT } from "../prompts/system-prompts.js"
-import { stripMarkdownCodeBlock } from "./strip-markdown.js"
+import { stripMarkdownCodeBlock, stripNonCodePreamble } from "./strip-markdown.js"
 import { extractTextContent } from "./generate-file.utils.js"
 import type { LlmModel } from "../llm/factory.js"
 import type { GeneratedFile, ValidationError, ValidationResult } from "@carefree-studio/shared"
@@ -52,6 +52,17 @@ export async function validateAndFix(params: ValidateAndFixParams): Promise<Vali
 
     // Only care about errors in current phase files
     const phaseErrors = errors.filter((e) => currentFilePaths.has(e.file))
+
+    // Log errors for debugging
+    if (phaseErrors.length > 0) {
+      onProgress?.(`TSC 오류 ${phaseErrors.length}개 발견:`)
+      for (const e of phaseErrors.slice(0, 5)) {
+        onProgress?.(`  ${e.file}:${e.line} — TS${e.code}: ${e.message}`)
+      }
+      if (phaseErrors.length > 5) {
+        onProgress?.(`  ... 외 ${phaseErrors.length - 5}개`)
+      }
+    }
 
     if (phaseErrors.length === 0) {
       return {
@@ -122,7 +133,7 @@ export async function validateAndFix(params: ValidateAndFixParams): Promise<Vali
       ])
 
       const rawContent = extractTextContent(response.content as string | Array<Record<string, unknown>>)
-      const fixedContent = stripMarkdownCodeBlock(rawContent)
+      const fixedContent = stripNonCodePreamble(stripMarkdownCodeBlock(rawContent))
 
       currentFiles = currentFiles.map((f) =>
         f.path === filePath ? { ...f, content: fixedContent } : f

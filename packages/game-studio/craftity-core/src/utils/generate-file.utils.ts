@@ -2,7 +2,7 @@
 
 import { HumanMessage, SystemMessage } from "@langchain/core/messages"
 import { buildGenerateFilePrompt } from "../prompts/system-prompts.js"
-import { stripMarkdownCodeBlock } from "./strip-markdown.js"
+import { stripMarkdownCodeBlock, stripNonCodePreamble } from "./strip-markdown.js"
 import type { LlmModel } from "../llm/factory.js"
 import type { GeneratedFile } from "@carefree-studio/shared"
 
@@ -42,5 +42,5 @@ export async function generateSingleFile(
   ])
 
   const raw = extractTextContent(response.content as string | Array<Record<string, unknown>>)
-  return { path: filePath, content: stripMarkdownCodeBlock(raw) }
+  return { path: filePath, content: stripNonCodePreamble(stripMarkdownCodeBlock(raw)) }
 }
