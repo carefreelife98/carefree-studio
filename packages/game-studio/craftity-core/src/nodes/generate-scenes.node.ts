@@ -22,6 +22,7 @@ export interface GenerateScenesInput {
   assets: AssetManifest
   /** All files from previous phases (foundations + objects) */
   previousFiles: GeneratedFile[]
+  contracts: GeneratedFile[]
 }
 
 export interface GenerateScenesOutput {
@@ -46,17 +47,26 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
   }
 
   protected async process(input: GenerateScenesInput): Promise<GenerateScenesOutput> {
-    const { prd, design, assets, previousFiles } = input
+    const { prd, design, assets, previousFiles, contracts } = input
     const assetManifestStr = JSON.stringify(assets, null, 2)
 
     this.emitProgress("Phase 3: 씬 파일 순차 생성 중", 5)
+
+    const contractsText = contracts
+      .map((c) => `=== CONTRACT: ${c.path} ===\n${c.content}`)
+      .join("\n\n")
 
     const prevDeps = previousFiles
       .map((f) => `=== ${f.path} ===\n${f.content}`)
       .join("\n\n")
 
     const sceneFiles: GeneratedFile[] = []
-    let accumulatedSceneDeps = prevDeps
+    let accumulatedSceneDeps = [
+      "=== INTERFACE CONTRACTS (반드시 이 시그니처를 구현하세요) ===",
+      contractsText,
+      "=== IMPLEMENTATION REFERENCES ===",
+      prevDeps,
+    ].join("\n\n")
 
     // Fixed scenes: Boot → Menu → Game (sequential — each depends on previous)
     const bootFile = await generateSingleFile(

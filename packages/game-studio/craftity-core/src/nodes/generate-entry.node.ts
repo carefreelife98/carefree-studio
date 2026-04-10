@@ -20,6 +20,7 @@ export interface GenerateEntryInput {
   assets: AssetManifest
   /** All files from previous phases (foundations + objects + scenes) */
   previousFiles: GeneratedFile[]
+  contracts: GeneratedFile[]
 }
 
 export interface GenerateEntryOutput {
@@ -44,7 +45,7 @@ export class GenerateEntryNode extends BaseNode<GenerateEntryInput, GenerateEntr
   }
 
   protected async process(input: GenerateEntryInput): Promise<GenerateEntryOutput> {
-    const { design, assets, previousFiles } = input
+    const { design, assets, previousFiles, contracts } = input
     const assetManifestStr = JSON.stringify(assets, null, 2)
 
     this.emitProgress("Phase 4: main.ts 생성 중", 10)
@@ -62,12 +63,23 @@ export class GenerateEntryNode extends BaseNode<GenerateEntryInput, GenerateEntr
       "모든 씬을 import하여 scene 배열에 등록해야 한다.",
     ].join("\n")
 
+    const contractsText = contracts
+      .map((c) => `=== CONTRACT: ${c.path} ===\n${c.content}`)
+      .join("\n\n")
+
     const prevDeps = previousFiles
       .map((f) => `=== ${f.path} ===\n${f.content}`)
       .join("\n\n")
 
+    const dependencies = [
+      "=== INTERFACE CONTRACTS (반드시 이 시그니처를 구현하세요) ===",
+      contractsText,
+      "=== IMPLEMENTATION REFERENCES ===",
+      prevDeps,
+    ].join("\n\n")
+
     const mainFile = await generateSingleFile(
-      this.model, "src/main.ts", mainDescription, prevDeps, assetManifestStr, 4
+      this.model, "src/main.ts", mainDescription, dependencies, assetManifestStr, 4
     )
 
     this.emitProgress("Phase 4: 생성 완료, 검증 중", 60)

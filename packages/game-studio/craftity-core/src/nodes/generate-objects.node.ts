@@ -19,6 +19,7 @@ export interface GenerateObjectsInput {
   design: ProjectDesign
   assets: AssetManifest
   foundationFiles: GeneratedFile[]
+  contracts: GeneratedFile[]
 }
 
 export interface GenerateObjectsOutput {
@@ -43,7 +44,7 @@ export class GenerateObjectsNode extends BaseNode<GenerateObjectsInput, Generate
   }
 
   protected async process(input: GenerateObjectsInput): Promise<GenerateObjectsOutput> {
-    const { design, assets, foundationFiles } = input
+    const { design, assets, foundationFiles, contracts } = input
     const assetManifestStr = JSON.stringify(assets, null, 2)
 
     if (design.objects.length === 0) {
@@ -52,13 +53,24 @@ export class GenerateObjectsNode extends BaseNode<GenerateObjectsInput, Generate
 
     this.emitProgress("Phase 2: 게임 오브젝트 파일 생성 중", 10)
 
+    const contractsText = contracts
+      .map((c) => `=== CONTRACT: ${c.path} ===\n${c.content}`)
+      .join("\n\n")
+
     const phase1Deps = foundationFiles
       .map((f) => `=== ${f.path} ===\n${f.content}`)
       .join("\n\n")
 
+    const dependencies = [
+      "=== INTERFACE CONTRACTS (반드시 이 시그니처를 구현하세요) ===",
+      contractsText,
+      "=== IMPLEMENTATION REFERENCES ===",
+      phase1Deps,
+    ].join("\n\n")
+
     const objectFiles = await Promise.all(
       design.objects.map((obj) =>
-        generateSingleFile(this.model, `src/objects/${obj.name}.ts`, obj.description, phase1Deps, assetManifestStr, 2)
+        generateSingleFile(this.model, `src/objects/${obj.name}.ts`, obj.description, dependencies, assetManifestStr, 2)
       )
     )
 

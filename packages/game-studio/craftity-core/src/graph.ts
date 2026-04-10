@@ -20,6 +20,7 @@ import { GenerateFoundationsNode } from "./nodes/generate-foundations.node.js"
 import { GenerateObjectsNode } from "./nodes/generate-objects.node.js"
 import { GenerateScenesNode } from "./nodes/generate-scenes.node.js"
 import { GenerateEntryNode } from "./nodes/generate-entry.node.js"
+import { GenerateContractsNode } from "./nodes/generate-contracts.node.js"
 import { FinalizeNode } from "./nodes/finalize.node.js"
 
 const DEFAULT_CRAFTITY_LLM_CONFIG: LlmConfig = {
@@ -38,6 +39,8 @@ const CraftityAnnotation = Annotation.Root({
   parsedPrd: Annotation<ParsedPrd>,
   design: Annotation<ProjectDesign>,
   assets: Annotation<AssetManifest>,
+  contracts: Annotation<GeneratedFile[]>,
+  contractValidation: Annotation<ValidationResult>,
   foundationFiles: Annotation<GeneratedFile[]>,
   foundationValidation: Annotation<ValidationResult>,
   objectFiles: Annotation<GeneratedFile[]>,
@@ -62,6 +65,7 @@ export function buildCraftityGraph(
   const parsePrd = new ParsePrdNode(emitter, "craftity", llmConfig)
   const designStructure = new DesignStructureNode(emitter, "craftity", llmConfig)
   const setupAssets = new SetupAssetsNode(emitter, "craftity", llmConfig)
+  const generateContracts = new GenerateContractsNode(emitter, "craftity", llmConfig, deps)
   const generateFoundations = new GenerateFoundationsNode(emitter, "craftity", llmConfig, deps)
   const generateObjects = new GenerateObjectsNode(emitter, "craftity", llmConfig, deps)
   const generateScenes = new GenerateScenesNode(emitter, "craftity", llmConfig, deps)
@@ -90,10 +94,22 @@ export function buildCraftityGraph(
         llmCallCount: (state.llmCallCount ?? 0) + 1,
       }
     })
+    .addNode("generate-contracts", async (state: CraftityState) => {
+      const result = await generateContracts.execute({
+        design: state.design,
+        assets: state.assets,
+      })
+      return {
+        contracts: result.contracts,
+        contractValidation: result.validation,
+        llmCallCount: (state.llmCallCount ?? 0) + 1,
+      }
+    })
     .addNode("generate-foundations", async (state: CraftityState) => {
       const result = await generateFoundations.execute({
         design: state.design,
         assets: state.assets,
+        contracts: state.contracts,
       })
       return {
         foundationFiles: result.files,
@@ -106,6 +122,7 @@ export function buildCraftityGraph(
         design: state.design,
         assets: state.assets,
         foundationFiles: state.foundationFiles,
+        contracts: state.contracts,
       })
       return {
         objectFiles: result.files,
@@ -119,6 +136,7 @@ export function buildCraftityGraph(
         design: state.design,
         assets: state.assets,
         previousFiles: [...state.foundationFiles, ...state.objectFiles],
+        contracts: state.contracts,
       })
       return {
         sceneFiles: result.files,
@@ -135,6 +153,7 @@ export function buildCraftityGraph(
           ...state.objectFiles,
           ...state.sceneFiles,
         ],
+        contracts: state.contracts,
       })
       return {
         entryFiles: result.files,
@@ -166,7 +185,8 @@ export function buildCraftityGraph(
     .addEdge(START, "parse-prd")
     .addEdge("parse-prd", "design-structure")
     .addEdge("design-structure", "setup-assets")
-    .addEdge("setup-assets", "generate-foundations")
+    .addEdge("setup-assets", "generate-contracts")
+    .addEdge("generate-contracts", "generate-foundations")
     .addEdge("generate-foundations", "generate-objects")
     .addEdge("generate-objects", "generate-scenes")
     .addEdge("generate-scenes", "generate-entry")

@@ -18,6 +18,7 @@ import type {
 export interface GenerateFoundationsInput {
   design: ProjectDesign
   assets: AssetManifest
+  contracts: GeneratedFile[]
 }
 
 export interface GenerateFoundationsOutput {
@@ -42,14 +43,24 @@ export class GenerateFoundationsNode extends BaseNode<GenerateFoundationsInput, 
   }
 
   protected async process(input: GenerateFoundationsInput): Promise<GenerateFoundationsOutput> {
-    const { design, assets } = input
+    const { design, assets, contracts } = input
     const assetManifestStr = JSON.stringify(assets, null, 2)
+
+    const contractsText = contracts
+      .map((c) => `=== CONTRACT: ${c.path} ===\n${c.content}`)
+      .join("\n\n")
+
+    const contractsDeps = [
+      "=== INTERFACE CONTRACTS (반드시 이 시그니처를 구현하세요) ===",
+      contractsText,
+      "=== END CONTRACTS ===",
+    ].join("\n\n")
 
     this.emitProgress("Phase 1: 타입 정의 및 상수 파일 생성 중", 10)
 
     const [typesFile, configFile] = await Promise.all([
-      generateSingleFile(this.model, "src/types/index.ts", design.typeDefinitions, "", assetManifestStr, 1),
-      generateSingleFile(this.model, "src/config/constants.ts", design.configConstants, "", assetManifestStr, 1),
+      generateSingleFile(this.model, "src/types/index.ts", design.typeDefinitions, contractsDeps, assetManifestStr, 1),
+      generateSingleFile(this.model, "src/config/constants.ts", design.configConstants, contractsDeps, assetManifestStr, 1),
     ])
 
     this.emitProgress("Phase 1: 생성 완료, 검증 중", 60)
