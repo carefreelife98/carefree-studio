@@ -21,9 +21,17 @@ const ObjectDesignSchema = z.object({
   publicInterface: z.string().describe("오브젝트가 제공하는 public 인터페이스 요약"),
 })
 
+const ServiceDesignSchema = z.object({
+  name: z.string().describe("PascalCase 서비스 클래스 이름 (예: BattleManager)"),
+  fileName: z.string().describe("서비스 파일 경로 (예: src/services/BattleManager.ts)"),
+  description: z.string().describe("서비스의 역할 및 책임 설명 (Phaser 미사용 순수 로직)"),
+  publicInterface: z.string().describe("서비스가 제공하는 public 메서드 요약"),
+})
+
 const ProjectDesignSchema = z.object({
   scenes: z.array(SceneDesignSchema).describe("프로젝트에 포함될 씬 목록"),
   objects: z.array(ObjectDesignSchema).describe("프로젝트에 포함될 게임 오브젝트 목록"),
+  services: z.array(ServiceDesignSchema).describe("Phaser 미사용 순수 TypeScript 서비스 클래스 목록. 단순 게임은 빈 배열"),
   typeDefinitions: z.string().describe("src/types/index.ts에 정의될 TypeScript 인터페이스 및 타입"),
   configConstants: z.string().describe("게임 설정에 사용될 상수 정의 (예: GAME_WIDTH, GAME_HEIGHT)"),
 })
@@ -69,7 +77,7 @@ export class DesignStructureNode extends BaseNode<ParsedPrd, ProjectDesign> {
     return {
       kind: "design-structure",
       sceneCount: result.scenes.length,
-      objectCount: result.objects.length,
+      objectCount: result.objects.length + result.services.length,
     }
   }
 }

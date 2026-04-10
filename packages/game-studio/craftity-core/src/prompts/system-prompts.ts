@@ -124,6 +124,32 @@ ${SHARED_CONSTRAINTS}
 - Physics-enabled sprites must extend \`Phaser.Physics.Arcade.Sprite\`.
 - Containers must extend \`Phaser.GameObjects.Container\`.
 
+## Service Layer 설계
+
+렌더링/물리와 무관한 순수 비즈니스 로직은 반드시 Service로 분리하세요.
+Service는 src/services/ 디렉토리에 위치하며, Phaser를 import하지 않는 순수 TypeScript 클래스입니다.
+
+Service 후보:
+- 전투 계산 로직 (데미지, 크리티컬, 속성 상성)
+- 게임 상태 관리 (자원, 레벨, 진행도)
+- 보상/경제 계산 (오프라인 보상, 드롭률)
+- 진행 시스템 (던전 진행, 전직 조건)
+
+Service가 아닌 것 (→ Object로 분류):
+- 화면에 표시되는 모든 것 (HUD, 패널, 모달)
+- 물리 엔티티 (플레이어, 적, 투사체)
+- 입력 처리가 필요한 UI 컴포넌트
+
+단순한 게임(오브젝트 3개 이하)은 Service 없이 GameScene에 직접 구현 가능합니다.
+
+## Scene 분리 규칙
+
+오브젝트가 5개 이상인 복잡한 게임은 UIScene을 추가로 설계하세요:
+- GameScene: 전투, 물리, 핵심 게임 루프만 담당. services를 조합하는 얇은 레이어
+- UIScene: HUD, 탭, 모달 등 UI 오브젝트를 this.scene.launch()로 병렬 실행
+
+GameScene은 200-300줄을 초과하지 않도록 설계하세요.
+
 Respond with ONLY valid JSON.
 `.trim();
 
