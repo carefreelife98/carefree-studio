@@ -29,6 +29,7 @@ const mockDesign: ProjectDesign = {
     { name: "Player", fileName: "src/objects/Player.ts", description: "Player sprite", publicInterface: "move()" },
     { name: "Enemy", fileName: "src/objects/Enemy.ts", description: "Enemy sprite", publicInterface: "attack()" },
   ],
+  services: [],
   typeDefinitions: "",
   configConstants: "",
 }

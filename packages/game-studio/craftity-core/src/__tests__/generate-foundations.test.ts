@@ -26,6 +26,7 @@ import type { ProjectDesign, AssetManifest, GeneratedFile, ValidationError } fro
 const mockDesign: ProjectDesign = {
   scenes: [],
   objects: [],
+  services: [],
   typeDefinitions: "export interface GameState { score: number; }",
   configConstants: "export const GAME_WIDTH = 800;",
 }

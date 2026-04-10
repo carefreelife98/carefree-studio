@@ -90,6 +90,7 @@ const mockDesign: ProjectDesign = {
     { name: "GameScene", fileName: "src/scenes/GameScene.ts", description: "Game", publicMethods: [] },
   ],
   objects: [],
+  services: [],
   typeDefinitions: "export interface GameState { score: number }",
   configConstants: "export const GAME_WIDTH = 800;",
 }

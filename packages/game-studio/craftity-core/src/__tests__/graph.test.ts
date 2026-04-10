@@ -20,6 +20,7 @@ vi.mock("@langchain/openai", () => {
       { name: "GameScene", fileName: "src/scenes/GameScene.ts", description: "Main gameplay", publicMethods: ["start"] },
     ],
     objects: [],
+    services: [],
     typeDefinitions: "export interface GameState { score: number }",
     configConstants: "export const GAME_WIDTH = 800;",
   }

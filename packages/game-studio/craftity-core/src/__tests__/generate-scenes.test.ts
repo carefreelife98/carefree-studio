@@ -42,6 +42,7 @@ const mockDesign: ProjectDesign = {
     { name: "ResultScene", fileName: "src/scenes/ResultScene.ts", description: "Results", publicMethods: [] },
   ],
   objects: [],
+  services: [],
   typeDefinitions: "",
   configConstants: "",
 }
