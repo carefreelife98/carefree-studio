@@ -63,6 +63,7 @@ export type NodeCompleteSummary =
   | { kind: "design-structure"; sceneCount: number; objectCount: number }
   | { kind: "setup-assets"; paletteCount: number; placeholderCount: number }
   | { kind: "generate-contracts"; fileCount: number; passed: boolean }
+  | { kind: "generate-services"; fileCount: number; passed: boolean }
   | { kind: "generate-foundations"; fileCount: number; passed: boolean }
   | { kind: "generate-objects"; fileCount: number; passed: boolean }
   | { kind: "generate-scenes"; fileCount: number; passed: boolean }

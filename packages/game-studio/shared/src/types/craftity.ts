@@ -35,9 +35,17 @@ export interface ObjectDesign {
   publicInterface: string
 }
 
+export interface ServiceDesign {
+  name: string
+  fileName: string
+  description: string
+  publicInterface: string
+}
+
 export interface ProjectDesign {
   scenes: SceneDesign[]
   objects: ObjectDesign[]
+  services: ServiceDesign[]
   typeDefinitions: string
   configConstants: string
 }
