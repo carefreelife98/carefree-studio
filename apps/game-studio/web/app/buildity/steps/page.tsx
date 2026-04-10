@@ -18,11 +18,11 @@ function StepsContent() {
 
   useEffect(() => {
     if (analysisId) {
-      const prevAnalysisId = sessionStorage.getItem("buildity_analysis_id")
+      const prevAnalysisId = localStorage.getItem("buildity_analysis_id")
       if (prevAnalysisId !== analysisId) {
-        sessionStorage.removeItem("buildity_step_data")
-        sessionStorage.removeItem("buildity_step_index")
-        sessionStorage.setItem("buildity_analysis_id", analysisId)
+        localStorage.removeItem("buildity_step_data")
+        localStorage.removeItem("buildity_step_index")
+        localStorage.setItem("buildity_analysis_id", analysisId)
       }
 
       getAnalysisResult(analysisId)
@@ -33,7 +33,7 @@ function StepsContent() {
         })
         .finally(() => setIsLoading(false))
     } else {
-      const stored = sessionStorage.getItem("buildity_concept")
+      const stored = localStorage.getItem("buildity_concept")
       if (stored) {
         setConcept(JSON.parse(stored) as GameConcept)
       }
@@ -42,10 +42,10 @@ function StepsContent() {
   }, [analysisId])
 
   const handleComplete = (steps: BuildityStep[], llmConfig: LlmConfig) => {
-    sessionStorage.setItem("buildity_steps", JSON.stringify(steps))
-    sessionStorage.setItem("buildity_llm", JSON.stringify(llmConfig))
+    localStorage.setItem("buildity_steps", JSON.stringify(steps))
+    localStorage.setItem("buildity_llm", JSON.stringify(llmConfig))
     if (concept) {
-      sessionStorage.setItem("buildity_concept", JSON.stringify(concept))
+      localStorage.setItem("buildity_concept", JSON.stringify(concept))
     }
     const params = analysisId ? `?analysisId=${analysisId}` : ""
     router.push(`/buildity/result${params}`)

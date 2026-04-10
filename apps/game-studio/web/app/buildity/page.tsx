@@ -29,8 +29,8 @@ function BuildityContent() {
   }, [analysisId])
 
   const handleStart = () => {
-    sessionStorage.removeItem("buildity_step_data")
-    sessionStorage.removeItem("buildity_step_index")
+    localStorage.removeItem("buildity_step_data")
+    localStorage.removeItem("buildity_step_index")
     if (concept) {
       const params = new URLSearchParams()
       if (analysisId) params.set("analysisId", analysisId)
@@ -46,7 +46,7 @@ function BuildityContent() {
         cpiTestPlan: "",
         markdown: "",
       }
-      sessionStorage.setItem("buildity_concept", JSON.stringify(manualConcept))
+      localStorage.setItem("buildity_concept", JSON.stringify(manualConcept))
       router.push("/buildity/steps")
     }
   }

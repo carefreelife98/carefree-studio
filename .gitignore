@@ -12,3 +12,5 @@ plans/*.md
 dist/
 .next/
 *.tsbuildinfo
+
+.claude/

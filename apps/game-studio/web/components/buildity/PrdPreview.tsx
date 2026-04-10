@@ -12,6 +12,20 @@ import "streamdown/styles.css"
 import type { GameConcept, BuildityStep, LlmConfig } from "@carefree-studio/shared"
 import { streamPrd as streamPrdApi } from "@/lib/api/buildity"
 
+interface PrdSectionsEvent {
+  total: number
+  titles: string[]
+}
+
+interface PrdSectionChunkEvent {
+  index: number
+  text: string
+}
+
+interface PrdSectionDoneEvent {
+  index: number
+}
+
 interface Props {
   concept: GameConcept
   steps: BuildityStep[]
@@ -62,20 +76,14 @@ export function PrdPreview({ concept, steps, llmConfig, onBack, onMarkdownReady 
           const eventType = eventLine?.slice(7).trim()
           if (eventType === "sections" && dataLine) {
             try {
-              const { total, titles } = JSON.parse(dataLine.slice(6)) as {
-                total: number
-                titles: string[]
-              }
+              const { total, titles } = JSON.parse(dataLine.slice(6)) as PrdSectionsEvent
               setSectionTitles(titles)
               sectionsRef.current = Array(total).fill("")
             setSections(Array(total).fill(""))
             } catch {}
           } else if (eventType === "section" && dataLine) {
             try {
-              const { index, text } = JSON.parse(dataLine.slice(6)) as {
-                index: number
-                text: string
-              }
+              const { index, text } = JSON.parse(dataLine.slice(6)) as PrdSectionChunkEvent
               setSections((prev) => {
                 const next = [...prev]
                 next[index] = (next[index] ?? "") + text
@@ -85,7 +93,7 @@ export function PrdPreview({ concept, steps, llmConfig, onBack, onMarkdownReady 
             } catch {}
           } else if (eventType === "section-done" && dataLine) {
             try {
-              const { index } = JSON.parse(dataLine.slice(6)) as { index: number }
+              const { index } = JSON.parse(dataLine.slice(6)) as PrdSectionDoneEvent
               setSectionDone((prev) => new Set(prev).add(index))
             } catch {}
           }

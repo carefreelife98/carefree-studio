@@ -185,8 +185,7 @@ ${previousContext || "None (first step)"}`,
     // Drain any retry events from Step 1
     while (queue.length > 0) yield queue.shift()!
 
-    const categoryDefs = (categoryListResult as { categories: { label: string; icon: string }[] })
-      .categories
+    const categoryDefs = (categoryListResult as z.infer<typeof CategoryListSchema>).categories
     logger.info("[buildity:chips-stream] categories determined", {
       count: categoryDefs.length,
       labels: categoryDefs.map((c) => c.label),
@@ -213,7 +212,7 @@ ${previousContext || "None (first step)"}`,
         { label: chipLabel, onRetry: makeOnRetry(chipLabel) }
       )
 
-      const chipLabels = (chipResult as { chips: string[] }).chips
+      const chipLabels = (chipResult as z.infer<typeof ChipListSchema>).chips
       const category: ChipCategory = {
         categoryId: `cat_${catIndex}`,
         label: catDef.label,

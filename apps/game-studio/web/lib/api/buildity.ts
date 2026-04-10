@@ -4,7 +4,9 @@ import type {
   ChipRefreshRequest,
   PrdBuildRequest,
   ChipCategory,
+  ApiResponse,
 } from "@carefree-studio/shared"
+import { isApiSuccess } from "@carefree-studio/shared"
 
 const api = () => getApiUrl()
 
@@ -29,8 +31,8 @@ export async function refreshChips(request: ChipRefreshRequest): Promise<ChipCat
     body: JSON.stringify(request),
   })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  const json = (await res.json()) as { success: boolean; data: ChipCategory }
-  if (!json.success) throw new Error("Chip refresh failed")
+  const json = (await res.json()) as ApiResponse<ChipCategory>
+  if (!isApiSuccess(json)) throw new Error("Chip refresh failed")
   return json.data
 }
 

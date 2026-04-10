@@ -18,8 +18,8 @@ async function bootstrap() {
   await app.listen(port)
 
   const server = app.getHttpServer()
-  server.keepAliveTimeout = 310_000
-  server.headersTimeout = 320_000
+  server.keepAliveTimeout = 1810_000   // 30min + 10s buffer
+  server.headersTimeout = 1820_000    // 30min + 20s buffer
   server.requestTimeout = 0
 
   logger.info(`Carefree Studio API running on http://localhost:${port}`)

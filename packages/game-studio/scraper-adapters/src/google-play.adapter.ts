@@ -2,7 +2,7 @@
 
 import gplay from "google-play-scraper"
 import type { Competitor, AppReview } from "@carefree-studio/shared"
-import type { SearchLocale } from "./types.js"
+import type { SearchLocale, TopAppSummary } from "./types.js"
 
 export async function searchGooglePlay(
   keyword: string,
@@ -42,7 +42,7 @@ export async function searchGooglePlay(
 export async function getTopGooglePlayGames(
   limit: number = 20,
   country: string = "kr"
-): Promise<{ title: string; genre: string; score: number }[]> {
+): Promise<TopAppSummary[]> {
   const results = await gplay.list({
     collection: gplay.collection.TOP_FREE,
     category: gplay.category.GAME,

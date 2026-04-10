@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import type { CraftityEvent } from "@carefree-studio/shared"
+import type { CraftityEvent, LlmConfig } from "@carefree-studio/shared"
+import { DEFAULT_LLM_CONFIG } from "@carefree-studio/shared"
 import { startCraft, subscribeToCraftStream, getGameFiles } from "@/lib/api/craftity"
 import { useWebContainer } from "./useWebContainer"
 import { GamePreview } from "./GamePreview"
@@ -19,19 +20,24 @@ export function CraftityPage() {
     if (startedRef.current) return
     startedRef.current = true
 
-    const prdMarkdown = sessionStorage.getItem("craftity-prd") ?? ""
-    const llmProvider = sessionStorage.getItem("craftity-llm") ?? "openai"
+    const abortController = new AbortController()
+    const prdMarkdown = localStorage.getItem("craftity-prd") ?? ""
+    const storedLlm = localStorage.getItem("craftity-llm")
+    const llm: LlmConfig = storedLlm
+      ? (JSON.parse(storedLlm) as LlmConfig)
+      : DEFAULT_LLM_CONFIG
 
     const run = async () => {
       try {
-        const { streamId } = await startCraft({
-          prdMarkdown,
-          llm: { provider: llmProvider as "openai" | "anthropic", model: "" },
-        })
+        const { streamId } = await startCraft({ prdMarkdown, llm })
+        if (abortController.signal.aborted) return
 
         const cleanup = subscribeToCraftStream(streamId, {
           onEvent: (event) => {
-            setEvents((prev) => [...prev, event])
+            setEvents((prev) => {
+              const next = [...prev, event]
+              return next.length > 200 ? next.slice(-200) : next
+            })
             if (event.type === "status") {
               setLatestMessage(event.message)
             }
@@ -52,6 +58,7 @@ export function CraftityPage() {
 
         cleanupRef.current = cleanup
       } catch (err) {
+        if (abortController.signal.aborted) return
         setCraftError(err instanceof Error ? err.message : "게임 생성 시작 실패")
       }
     }
@@ -59,6 +66,7 @@ export function CraftityPage() {
     void run()
 
     return () => {
+      abortController.abort()
       cleanupRef.current?.()
       teardown()
     }

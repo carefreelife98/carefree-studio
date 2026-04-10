@@ -26,7 +26,7 @@ function useStepDataMap() {
   const [data, setData] = useState<Record<string, StepChipData>>({})
   useEffect(() => {
     try {
-      const raw = sessionStorage.getItem("buildity_step_data")
+      const raw = localStorage.getItem("buildity_step_data")
       if (raw) setData(JSON.parse(raw))
     } catch {}
   }, [])

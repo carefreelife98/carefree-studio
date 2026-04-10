@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback, useRef, useEffect } from "react"
+import { useState, useCallback, useMemo, useRef, useEffect } from "react"
 import type {
   StepId,
   BuildityStep,
@@ -20,15 +20,43 @@ export interface StepData {
   loaded: boolean
 }
 
+interface HighlightValue {
+  text: string
+  position: number
+}
+
 export interface InsightHintData {
   title: string
   description: string
-  highlightValues: { text: string; position: number }[]
+  highlightValues: HighlightValue[]
 }
 
 export interface ChipGenerateResponse {
   categories: ChipCategory[]
   insightHint: InsightHintData
+}
+
+export interface ChipPlanInfo {
+  total: number
+  labels: string[]
+}
+
+export interface ChipCategoryEvent {
+  index: number
+  categoryId: string
+  label: string
+  icon: string
+  chips: Chip[]
+}
+
+interface ChipHintChunkEvent {
+  text: string
+}
+
+export interface ChipRetryInfo {
+  attempt: number
+  maxRetries: number
+  label: string
 }
 
 export const STEP_ORDER: StepId[] = [
@@ -54,7 +82,7 @@ const SESSION_INDEX_KEY = "buildity_step_index"
 
 function loadPersistedStepData(): Partial<Record<StepId, StepData>> {
   try {
-    const raw = sessionStorage.getItem(SESSION_KEY)
+    const raw = localStorage.getItem(SESSION_KEY)
     return raw ? (JSON.parse(raw) as Partial<Record<StepId, StepData>>) : {}
   } catch {
     return {}
@@ -63,7 +91,7 @@ function loadPersistedStepData(): Partial<Record<StepId, StepData>> {
 
 function loadPersistedStepIndex(): number {
   try {
-    const raw = sessionStorage.getItem(SESSION_INDEX_KEY)
+    const raw = localStorage.getItem(SESSION_INDEX_KEY)
     return raw ? parseInt(raw, 10) : 0
   } catch {
     return 0
@@ -79,18 +107,12 @@ interface UseStepDataParams {
 
 export function useStepData({ concept, analysisId, llmConfig, onComplete }: UseStepDataParams) {
   const [currentStepIndex, setCurrentStepIndex] = useState(() => loadPersistedStepIndex())
-  const [stepDataMap, setStepDataMap] = useState<Partial<Record<StepId, StepData>>>(() =>
-    loadPersistedStepData()
-  )
-  const stepDataMapRef = useRef<Partial<Record<StepId, StepData>>>(loadPersistedStepData())
+  const [stepDataMap, setStepDataMap] = useState<Partial<Record<StepId, StepData>>>(loadPersistedStepData)
+  const stepDataMapRef = useRef(stepDataMap)
   const [loadingSteps, setLoadingSteps] = useState<Set<StepId>>(new Set())
   const loadingRef = useRef<Set<StepId>>(new Set())
-  const [retryInfo, setRetryInfo] = useState<{
-    attempt: number
-    maxRetries: number
-    label: string
-  } | null>(null)
-  const [chipPlan, setChipPlan] = useState<{ total: number; labels: string[] } | null>(null)
+  const [retryInfo, setRetryInfo] = useState<ChipRetryInfo | null>(null)
+  const [chipPlan, setChipPlan] = useState<ChipPlanInfo | null>(null)
   const persistTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   const abortRef = useRef<AbortController>(undefined)
 
@@ -104,7 +126,7 @@ export function useStepData({ concept, analysisId, llmConfig, onComplete }: UseS
         clearTimeout(persistTimeoutRef.current)
         persistTimeoutRef.current = setTimeout(() => {
           try {
-            sessionStorage.setItem(SESSION_KEY, JSON.stringify(stepDataMapRef.current))
+            localStorage.setItem(SESSION_KEY, JSON.stringify(stepDataMapRef.current))
           } catch {}
         }, 500)
         return next
@@ -117,7 +139,7 @@ export function useStepData({ concept, analysisId, llmConfig, onComplete }: UseS
     setCurrentStepIndex((prev) => {
       const next = updater(prev)
       try {
-        sessionStorage.setItem(SESSION_INDEX_KEY, String(next))
+        localStorage.setItem(SESSION_INDEX_KEY, String(next))
       } catch {}
       return next
     })
@@ -182,21 +204,12 @@ export function useStepData({ concept, analysisId, llmConfig, onComplete }: UseS
             const eventType = eventLine.slice(7).trim()
             if (eventType === "plan") {
               try {
-                const { total, labels } = JSON.parse(dataLine.slice(6)) as {
-                  total: number
-                  labels: string[]
-                }
+                const { total, labels } = JSON.parse(dataLine.slice(6)) as ChipPlanInfo
                 setChipPlan({ total, labels })
               } catch {}
             } else if (eventType === "category") {
               try {
-                const { index, categoryId, label, icon, chips } = JSON.parse(dataLine.slice(6)) as {
-                  index: number
-                  categoryId: string
-                  label: string
-                  icon: string
-                  chips: { chipId: string; label: string; isCustom: boolean }[]
-                }
+                const { index, categoryId, label, icon, chips } = JSON.parse(dataLine.slice(6)) as ChipCategoryEvent
                 const category = { categoryId, label, icon, chips }
                 updateStepDataMap((prev) => {
                   const sd = prev[stepId]
@@ -218,7 +231,7 @@ export function useStepData({ concept, analysisId, llmConfig, onComplete }: UseS
               } catch {}
             } else if (eventType === "hint-chunk") {
               try {
-                const { text } = JSON.parse(dataLine.slice(6)) as { text: string }
+                const { text } = JSON.parse(dataLine.slice(6)) as ChipHintChunkEvent
                 updateStepDataMap((prev) => {
                   const sd = prev[stepId]
                   if (!sd) return prev
@@ -227,11 +240,7 @@ export function useStepData({ concept, analysisId, llmConfig, onComplete }: UseS
               } catch {}
             } else if (eventType === "retry") {
               try {
-                const { attempt, maxRetries, label } = JSON.parse(dataLine.slice(6)) as {
-                  attempt: number
-                  maxRetries: number
-                  label: string
-                }
+                const { attempt, maxRetries, label } = JSON.parse(dataLine.slice(6)) as ChipRetryInfo
                 setRetryInfo({ attempt, maxRetries, label })
               } catch {}
             }
@@ -263,6 +272,7 @@ export function useStepData({ concept, analysisId, llmConfig, onComplete }: UseS
     void loadStepData(currentStepId)
     return () => {
       abortRef.current?.abort()
+      clearTimeout(persistTimeoutRef.current)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStepId])
@@ -465,6 +475,10 @@ export function useStepData({ concept, analysisId, llmConfig, onComplete }: UseS
 
   const stepData = stepDataMap[currentStepId]
   const isCurrentStepLoading = loadingSteps.has(currentStepId)
+  const loadedSteps = useMemo(
+    () => new Set(STEP_ORDER.filter((id) => stepDataMap[id]?.loaded)),
+    [stepDataMap]
+  )
 
   return {
     currentStepIndex,
@@ -482,7 +496,7 @@ export function useStepData({ concept, analysisId, llmConfig, onComplete }: UseS
     handleBack,
     handleBackReset,
     handleBackKeep,
-    loadedSteps: new Set(STEP_ORDER.filter((id) => stepDataMap[id]?.loaded)),
+    loadedSteps,
     handleGoToStep,
     handleGoToReset,
     handleGoToKeep,

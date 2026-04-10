@@ -12,6 +12,14 @@ interface Message {
   isStreaming?: boolean
 }
 
+interface AssistantErrorEvent {
+  error: string
+}
+
+interface AssistantTextChunk {
+  text?: string
+}
+
 export function AiAssistant() {
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState("")
@@ -74,7 +82,7 @@ export function AiAssistant() {
           }
           if (eventType === "error" && dataLine) {
             try {
-              const { error } = JSON.parse(dataLine.slice(6)) as { error: string }
+              const { error } = JSON.parse(dataLine.slice(6)) as AssistantErrorEvent
               setMessages((prev) => {
                 const next = [...prev]
                 const last = next[next.length - 1]
@@ -95,7 +103,7 @@ export function AiAssistant() {
           // Regular data chunk
           if (dataLine) {
             try {
-              const data = JSON.parse(dataLine.slice(6)) as { text?: string }
+              const data = JSON.parse(dataLine.slice(6)) as AssistantTextChunk
               if (data.text) {
                 setMessages((prev) => {
                   const next = [...prev]

@@ -1,7 +1,7 @@
 // packages/scraper-adapters/src/app-store.adapter.ts
 
 import type { Competitor, AppReview } from "@carefree-studio/shared"
-import type { SearchLocale } from "./types.js"
+import type { SearchLocale, TopAppSummary } from "./types.js"
 
 interface ITunesResult {
   trackId: number
@@ -14,6 +14,28 @@ interface ITunesResult {
   artworkUrl100: string
 }
 
+interface ITunesSearchResponse {
+  results: ITunesResult[]
+}
+
+interface RSSFeedResponse {
+  feed?: {
+    entry?: RSSEntry[]
+  }
+}
+
+interface TopAppRSSEntry {
+  "im:name": { label: string }
+  "im:rating"?: { label: string }
+  category?: { attributes?: { label: string } }
+}
+
+interface TopAppRSSFeedResponse {
+  feed?: {
+    entry?: TopAppRSSEntry[]
+  }
+}
+
 export async function searchAppStore(
   keyword: string,
   limit: number = 15,
@@ -21,7 +43,7 @@ export async function searchAppStore(
 ): Promise<Competitor[]> {
   const url = `https://itunes.apple.com/search?term=${encodeURIComponent(keyword)}&entity=software&genreId=6014&limit=${limit}&country=${locale.country}`
   const response = await fetch(url)
-  const data = (await response.json()) as { results: ITunesResult[] }
+  const data = (await response.json()) as ITunesSearchResponse
 
   return data.results.map(
     (app): Competitor => ({
@@ -41,23 +63,15 @@ export async function searchAppStore(
 export async function getTopAppStoreGames(
   limit: number = 20,
   country: string = "kr"
-): Promise<{ title: string; genre: string; score: number }[]> {
+): Promise<TopAppSummary[]> {
   const url = `https://itunes.apple.com/${country}/rss/topfreeapplications/genre=6014/limit=${limit}/json`
   const res = await fetch(url)
-  const data = (await res.json()) as {
-    feed?: {
-      entry?: {
-        "im:name": { label: string }
-        "im:rating"?: { label: string }
-        category?: { attributes?: { label: string } }
-      }[]
-    }
-  }
+  const data = (await res.json()) as TopAppRSSFeedResponse
 
   const entries = data?.feed?.entry ?? []
-  return entries.map((e) => ({
-    title: e["im:name"].label,
-    genre: e.category?.attributes?.label ?? "",
+  return entries.map((entry) => ({
+    title: entry["im:name"].label,
+    genre: entry.category?.attributes?.label ?? "",
     score: 0, // RSS에 평점 없음
   }))
 }
@@ -84,7 +98,7 @@ async function fetchRSSReviews(
       const url = `https://itunes.apple.com/${country}/rss/customerreviews/page=${page}/id=${appId}/sortby=mostrecent/json`
       const res = await fetch(url)
       if (!res.ok) continue
-      const data = (await res.json()) as { feed?: { entry?: RSSEntry[] } }
+      const data = (await res.json()) as RSSFeedResponse
       const entries = data?.feed?.entry
       if (!Array.isArray(entries)) continue
 

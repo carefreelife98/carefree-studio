@@ -6,6 +6,7 @@ import { PrdPreview } from "@/components/buildity/PrdPreview"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import type { GameConcept, BuildityStep, LlmConfig } from "@carefree-studio/shared"
+import { useBuildityModel, ModelSelector } from "@/components/buildity/ModelSelector"
 
 function ResultContent() {
   const searchParams = useSearchParams()
@@ -14,13 +15,13 @@ function ResultContent() {
   const [concept, setConcept] = useState<GameConcept | null>(null)
   const [steps, setSteps] = useState<BuildityStep[] | null>(null)
   const [llmConfig, setLlmConfig] = useState<LlmConfig | undefined>(undefined)
-  const [selectedLlm, setSelectedLlm] = useState("openai")
+  const { llmConfig: craftityLlm, setModel } = useBuildityModel()
   const [prdMarkdown, setPrdMarkdown] = useState<string | null>(null)
 
   useEffect(() => {
-    const storedConcept = sessionStorage.getItem("buildity_concept")
-    const storedSteps = sessionStorage.getItem("buildity_steps")
-    const storedLlm = sessionStorage.getItem("buildity_llm")
+    const storedConcept = localStorage.getItem("buildity_concept")
+    const storedSteps = localStorage.getItem("buildity_steps")
+    const storedLlm = localStorage.getItem("buildity_llm")
 
     if (storedConcept) setConcept(JSON.parse(storedConcept) as GameConcept)
     if (storedSteps) setSteps(JSON.parse(storedSteps) as BuildityStep[])
@@ -33,9 +34,9 @@ function ResultContent() {
   }
 
   const handleMakeGame = () => {
-    const markdown = prdMarkdown ?? sessionStorage.getItem("buildity_prd_markdown") ?? ""
-    sessionStorage.setItem("craftity-prd", markdown)
-    sessionStorage.setItem("craftity-llm", selectedLlm)
+    const markdown = prdMarkdown ?? localStorage.getItem("buildity_prd_markdown") ?? ""
+    localStorage.setItem("craftity-prd", markdown)
+    localStorage.setItem("craftity-llm", JSON.stringify(craftityLlm))
     router.push("/craftity/new")
   }
 
@@ -56,7 +57,7 @@ function ResultContent() {
         onBack={handleBack}
         onMarkdownReady={(md: string) => {
           setPrdMarkdown(md)
-          sessionStorage.setItem("buildity_prd_markdown", md)
+          localStorage.setItem("buildity_prd_markdown", md)
         }}
       />
 
@@ -67,14 +68,7 @@ function ResultContent() {
         </CardHeader>
         <CardContent>
           <div className="flex items-center gap-3">
-            <select
-              value={selectedLlm}
-              onChange={(e) => setSelectedLlm(e.target.value)}
-              className="rounded-lg border border-border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-            >
-              <option value="openai">GPT (OpenAI)</option>
-              <option value="anthropic">Claude (Anthropic)</option>
-            </select>
+            <ModelSelector llmConfig={craftityLlm} setModel={setModel} />
             <Button onClick={handleMakeGame} size="sm">
               게임 만들기
             </Button>

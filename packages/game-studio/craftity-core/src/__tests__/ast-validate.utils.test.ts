@@ -1,6 +1,6 @@
 // src/__tests__/ast-validate.utils.test.ts
 
-import { describe, it, expect, vi, beforeEach } from "vitest"
+import { describe, it, expect, vi } from "vitest"
 
 vi.mock("@langchain/openai", () => {
   const fixedCode = 'export const fixed = true;'
@@ -96,7 +96,6 @@ describe("validateAndFix", () => {
       validateFn,
       model: llmModel,
       maxFileFixAttempts: 2,
-      maxPhaseRegenAttempts: 0,
     })
 
     expect(result.validation.passed).toBe(false)
