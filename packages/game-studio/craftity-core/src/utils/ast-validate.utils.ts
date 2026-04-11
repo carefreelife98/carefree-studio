@@ -79,12 +79,8 @@ export async function validateAndFix(params: ValidateAndFixParams): Promise<Vali
       }
     }
 
-    // Fix files with errors — prioritize by error count, limit to 5 files per attempt
+    // Fix all files with errors
     const errorFilePaths = [...new Set(phaseErrors.map((e) => e.file))]
-      .map((fp) => ({ path: fp, count: phaseErrors.filter((e) => e.file === fp).length }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5)
-      .map((f) => f.path)
 
     onProgress?.(`${phaseErrors.length}개 오류 (${errorFilePaths.length}개 파일) 수정 중 (시도 ${attempt + 1})`)
 
