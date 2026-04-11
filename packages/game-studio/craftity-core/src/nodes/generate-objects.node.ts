@@ -4,6 +4,7 @@ import { BaseNode } from "./base.node.js"
 import { createLlmModel, type LlmModel } from "../llm/factory.js"
 import { validateAndFix } from "../utils/ast-validate.utils.js"
 import { generateSingleFile } from "../utils/generate-file.utils.js"
+import { buildDependencies } from "../utils/prompt-context.js"
 import type {
   NodeCompleteSummary,
   NodeEventEmitter,
@@ -53,36 +54,23 @@ export class GenerateObjectsNode extends BaseNode<GenerateObjectsInput, Generate
 
     this.emitProgress("Phase 2: 게임 오브젝트 파일 생성 중", 10)
 
-    const contractsText = contracts
-      .map((c) => `=== CONTRACT: ${c.path} ===\n${c.content}`)
-      .join("\n\n")
-
-    const phase1Deps = foundationFiles
-      .map((f) => `=== ${f.path} ===\n${f.content}`)
-      .join("\n\n")
-
-    const serviceConstraint = design.services.length > 0
-      ? [
-          "=== CRITICAL CONSTRAINT ===",
-          "프로젝트에 src/services/ 서비스 클래스가 존재합니다.",
-          "전투 계산, 상태 관리, 보상 계산 등 비즈니스 로직은 반드시 해당 서비스를 import하여 위임하세요.",
-          "Object에 비즈니스 로직을 직접 구현하지 마세요.",
-          "=== END CONSTRAINT ===",
-        ].join("\n")
-      : ""
-
-    const dependencies = [
-      "=== INTERFACE CONTRACTS (반드시 이 시그니처를 구현하세요) ===",
-      contractsText,
-      serviceConstraint,
-      "=== IMPLEMENTATION REFERENCES ===",
-      phase1Deps,
-    ].filter(Boolean).join("\n\n")
-
     const objectFiles = await Promise.all(
-      design.objects.map((obj) =>
-        generateSingleFile(this.model, `src/objects/${obj.name}.ts`, obj.description, dependencies, assetManifestStr, 2)
-      )
+      design.objects.map((obj) => {
+        const deps = buildDependencies({
+          currentFilePath: `src/objects/${obj.name}.ts`,
+          contracts,
+          foundationFiles,
+          hasServices: design.services.length > 0,
+        })
+        return generateSingleFile(
+          this.model,
+          `src/objects/${obj.name}.ts`,
+          obj.description,
+          deps,
+          assetManifestStr,
+          2
+        )
+      })
     )
 
     this.emitProgress("Phase 2: 생성 완료, 검증 중", 60)

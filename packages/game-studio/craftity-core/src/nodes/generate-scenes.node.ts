@@ -4,6 +4,7 @@ import { BaseNode } from "./base.node.js"
 import { createLlmModel, type LlmModel } from "../llm/factory.js"
 import { validateAndFix } from "../utils/ast-validate.utils.js"
 import { generateSingleFile } from "../utils/generate-file.utils.js"
+import { buildDependencies } from "../utils/prompt-context.js"
 import type {
   NodeCompleteSummary,
   NodeEventEmitter,
@@ -52,51 +53,45 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
 
     this.emitProgress("Phase 3: 씬 파일 순차 생성 중", 5)
 
-    const contractsText = contracts
-      .map((c) => `=== CONTRACT: ${c.path} ===\n${c.content}`)
-      .join("\n\n")
-
-    const prevDeps = previousFiles
-      .map((f) => `=== ${f.path} ===\n${f.content}`)
-      .join("\n\n")
-
-    const serviceConstraint = design.services.length > 0
-      ? [
-          "=== CRITICAL CONSTRAINT ===",
-          "프로젝트에 src/services/ 서비스 클래스가 존재합니다.",
-          "전투 계산, 상태 관리, 보상 계산 등 비즈니스 로직은 반드시 해당 서비스를 import하여 위임하세요.",
-          "Scene이나 Object에 비즈니스 로직을 직접 구현하지 마세요.",
-          "Scene은 서비스를 조합하고 Phaser lifecycle(create, update)을 관리하는 역할에 집중하세요.",
-          "=== END CONSTRAINT ===",
-        ].join("\n")
-      : ""
-
+    const hasServices = design.services.length > 0
+    // Extract only types+config from previousFiles for FOUNDATION CODE section
+    const foundations = previousFiles.filter(
+      (f) => f.path.startsWith("src/types/") || f.path.startsWith("src/config/")
+    )
     const sceneFiles: GeneratedFile[] = []
-    let accumulatedSceneDeps = [
-      "=== INTERFACE CONTRACTS (반드시 이 시그니처를 구현하세요) ===",
-      contractsText,
-      serviceConstraint,
-      "=== IMPLEMENTATION REFERENCES ===",
-      prevDeps,
-    ].filter(Boolean).join("\n\n")
+    let accumulatedSceneFiles: GeneratedFile[] = []
 
     // Fixed scenes: Boot → Menu → Game (sequential — each depends on previous)
     const bootFile = await generateSingleFile(
       this.model, "src/scenes/BootScene.ts",
       "BootScene: 게임 초기화 씬. 기하 도형으로 애셋 생성 후 MenuScene으로 전환한다.",
-      accumulatedSceneDeps, assetManifestStr, 3
+      buildDependencies({
+        currentFilePath: "src/scenes/BootScene.ts",
+        contracts,
+        foundationFiles: foundations,
+        samePhaseFiles: accumulatedSceneFiles,
+        hasServices,
+      }),
+      assetManifestStr, 3
     )
     sceneFiles.push(bootFile)
-    accumulatedSceneDeps += `\n\n=== src/scenes/BootScene.ts ===\n${bootFile.content}`
+    accumulatedSceneFiles = [...accumulatedSceneFiles, bootFile]
     this.emitProgress("Phase 3: BootScene 생성됨", 20)
 
     const menuFile = await generateSingleFile(
       this.model, "src/scenes/MenuScene.ts",
       "MenuScene: 타이틀과 시작 버튼을 표시하는 메뉴 씬. 버튼 클릭 시 GameScene으로 전환한다.",
-      accumulatedSceneDeps, assetManifestStr, 3
+      buildDependencies({
+        currentFilePath: "src/scenes/MenuScene.ts",
+        contracts,
+        foundationFiles: foundations,
+        samePhaseFiles: accumulatedSceneFiles,
+        hasServices,
+      }),
+      assetManifestStr, 3
     )
     sceneFiles.push(menuFile)
-    accumulatedSceneDeps += `\n\n=== src/scenes/MenuScene.ts ===\n${menuFile.content}`
+    accumulatedSceneFiles = [...accumulatedSceneFiles, menuFile]
     this.emitProgress("Phase 3: MenuScene 생성됨", 35)
 
     const gameSceneDescription = [
@@ -109,13 +104,20 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
 
     const gameFile = await generateSingleFile(
       this.model, "src/scenes/GameScene.ts",
-      gameSceneDescription, accumulatedSceneDeps, assetManifestStr, 3
+      gameSceneDescription,
+      buildDependencies({
+        currentFilePath: "src/scenes/GameScene.ts",
+        contracts,
+        foundationFiles: foundations,
+        samePhaseFiles: accumulatedSceneFiles,
+        hasServices,
+      }),
+      assetManifestStr, 3
     )
     sceneFiles.push(gameFile)
-    accumulatedSceneDeps += `\n\n=== src/scenes/GameScene.ts ===\n${gameFile.content}`
+    accumulatedSceneFiles = [...accumulatedSceneFiles, gameFile]
     this.emitProgress("Phase 3: GameScene 생성됨", 50)
 
-    // Additional scenes from design (excluding the three fixed ones)
     const fixedSceneNames = new Set(["BootScene", "MenuScene", "GameScene"])
     const additionalScenes = design.scenes.filter((s) => !fixedSceneNames.has(s.name))
 
@@ -123,10 +125,18 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
       const scene = additionalScenes[i]
       const file = await generateSingleFile(
         this.model, `src/scenes/${scene.name}.ts`,
-        scene.description, accumulatedSceneDeps, assetManifestStr, 3
+        scene.description,
+        buildDependencies({
+          currentFilePath: `src/scenes/${scene.name}.ts`,
+          contracts,
+          foundationFiles: foundations,
+          samePhaseFiles: accumulatedSceneFiles,
+          hasServices,
+        }),
+        assetManifestStr, 3
       )
       sceneFiles.push(file)
-      accumulatedSceneDeps += `\n\n=== src/scenes/${scene.name}.ts ===\n${file.content}`
+      accumulatedSceneFiles = [...accumulatedSceneFiles, file]
       const progress = 50 + Math.round(((i + 1) / additionalScenes.length) * 20)
       this.emitProgress(`Phase 3: ${scene.name} 생성됨`, progress)
     }
