@@ -60,13 +60,25 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
       .map((f) => `=== ${f.path} ===\n${f.content}`)
       .join("\n\n")
 
+    const serviceConstraint = design.services.length > 0
+      ? [
+          "=== CRITICAL CONSTRAINT ===",
+          "이 Scene은 src/services/의 서비스 클래스를 import하여 사용해야 합니다.",
+          "전투 계산, 상태 관리, 보상 계산 등 비즈니스 로직을 Scene에 직접 구현하지 마세요.",
+          "Scene은 서비스를 조합하고 Phaser lifecycle을 관리하는 얇은 레이어여야 합니다.",
+          "Scene 파일은 300줄을 초과하지 않도록 하세요.",
+          "=== END CONSTRAINT ===",
+        ].join("\n")
+      : ""
+
     const sceneFiles: GeneratedFile[] = []
     let accumulatedSceneDeps = [
       "=== INTERFACE CONTRACTS (반드시 이 시그니처를 구현하세요) ===",
       contractsText,
+      serviceConstraint,
       "=== IMPLEMENTATION REFERENCES ===",
       prevDeps,
-    ].join("\n\n")
+    ].filter(Boolean).join("\n\n")
 
     // Fixed scenes: Boot → Menu → Game (sequential — each depends on previous)
     const bootFile = await generateSingleFile(
