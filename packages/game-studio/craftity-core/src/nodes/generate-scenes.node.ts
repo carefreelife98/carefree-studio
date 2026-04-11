@@ -63,10 +63,10 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
     const serviceConstraint = design.services.length > 0
       ? [
           "=== CRITICAL CONSTRAINT ===",
-          "이 Scene은 src/services/의 서비스 클래스를 import하여 사용해야 합니다.",
-          "전투 계산, 상태 관리, 보상 계산 등 비즈니스 로직을 Scene에 직접 구현하지 마세요.",
-          "Scene은 서비스를 조합하고 Phaser lifecycle을 관리하는 얇은 레이어여야 합니다.",
-          "Scene 파일은 300줄을 초과하지 않도록 하세요.",
+          "프로젝트에 src/services/ 서비스 클래스가 존재합니다.",
+          "전투 계산, 상태 관리, 보상 계산 등 비즈니스 로직은 반드시 해당 서비스를 import하여 위임하세요.",
+          "Scene이나 Object에 비즈니스 로직을 직접 구현하지 마세요.",
+          "Scene은 서비스를 조합하고 Phaser lifecycle(create, update)을 관리하는 역할에 집중하세요.",
           "=== END CONSTRAINT ===",
         ].join("\n")
       : ""

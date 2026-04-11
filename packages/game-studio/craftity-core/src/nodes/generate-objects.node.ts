@@ -61,12 +61,23 @@ export class GenerateObjectsNode extends BaseNode<GenerateObjectsInput, Generate
       .map((f) => `=== ${f.path} ===\n${f.content}`)
       .join("\n\n")
 
+    const serviceConstraint = design.services.length > 0
+      ? [
+          "=== CRITICAL CONSTRAINT ===",
+          "프로젝트에 src/services/ 서비스 클래스가 존재합니다.",
+          "전투 계산, 상태 관리, 보상 계산 등 비즈니스 로직은 반드시 해당 서비스를 import하여 위임하세요.",
+          "Object에 비즈니스 로직을 직접 구현하지 마세요.",
+          "=== END CONSTRAINT ===",
+        ].join("\n")
+      : ""
+
     const dependencies = [
       "=== INTERFACE CONTRACTS (반드시 이 시그니처를 구현하세요) ===",
       contractsText,
+      serviceConstraint,
       "=== IMPLEMENTATION REFERENCES ===",
       phase1Deps,
-    ].join("\n\n")
+    ].filter(Boolean).join("\n\n")
 
     const objectFiles = await Promise.all(
       design.objects.map((obj) =>
