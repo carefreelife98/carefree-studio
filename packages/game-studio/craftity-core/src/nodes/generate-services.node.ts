@@ -4,6 +4,7 @@ import { BaseNode } from "./base.node.js"
 import { createLlmModel, type LlmModel } from "../llm/factory.js"
 import { validateAndFix } from "../utils/ast-validate.utils.js"
 import { generateSingleFile } from "../utils/generate-file.utils.js"
+import { buildDependencies } from "../utils/prompt-context.js"
 import type {
   NodeCompleteSummary,
   NodeEventEmitter,
@@ -54,34 +55,23 @@ export class GenerateServicesNode extends BaseNode<GenerateServicesInput, Genera
 
     this.emitProgress("서비스 클래스 생성 중", 10)
 
-    const contractsText = contracts
-      .map((c) => `=== CONTRACT: ${c.path} ===\n${c.content}`)
-      .join("\n\n")
-
-    const phase1Deps = foundationFiles
-      .map((f) => `=== ${f.path} ===\n${f.content}`)
-      .join("\n\n")
-
-    const dependencies = [
-      "=== INTERFACE CONTRACTS (반드시 이 시그니처를 구현하세요) ===",
-      contractsText,
-      "=== IMPLEMENTATION REFERENCES ===",
-      phase1Deps,
-      "",
-      "=== IMPORTANT: 이 파일은 순수 TypeScript 클래스입니다. Phaser를 import하지 마세요. src/types/index.ts의 타입만 import하세요. ===",
-    ].join("\n\n")
-
     const serviceFiles = await Promise.all(
-      design.services.map((svc) =>
-        generateSingleFile(
+      design.services.map((svc) => {
+        const deps = buildDependencies({
+          currentFilePath: `src/services/${svc.name}.ts`,
+          contracts,
+          foundationFiles,
+        })
+        const serviceSpecificDeps = deps + "\n\n[CONSTRAINTS]\n이 파일은 순수 TypeScript 클래스입니다. Phaser를 import하지 마세요. src/types/index.ts의 타입만 import하세요."
+        return generateSingleFile(
           this.model,
           `src/services/${svc.name}.ts`,
           svc.description,
-          dependencies,
+          serviceSpecificDeps,
           assetManifestStr,
           2
         )
-      )
+      })
     )
 
     this.emitProgress("서비스 생성 완료, 검증 중", 60)

@@ -4,6 +4,7 @@ import { BaseNode } from "./base.node.js"
 import { createLlmModel, type LlmModel } from "../llm/factory.js"
 import { validateAndFix } from "../utils/ast-validate.utils.js"
 import { generateSingleFile } from "../utils/generate-file.utils.js"
+import { buildDependencies } from "../utils/prompt-context.js"
 import type {
   NodeCompleteSummary,
   NodeEventEmitter,
@@ -46,21 +47,19 @@ export class GenerateFoundationsNode extends BaseNode<GenerateFoundationsInput, 
     const { design, assets, contracts } = input
     const assetManifestStr = JSON.stringify(assets, null, 2)
 
-    const contractsText = contracts
-      .map((c) => `=== CONTRACT: ${c.path} ===\n${c.content}`)
-      .join("\n\n")
-
-    const contractsDeps = [
-      "=== INTERFACE CONTRACTS (반드시 이 시그니처를 구현하세요) ===",
-      contractsText,
-      "=== END CONTRACTS ===",
-    ].join("\n\n")
-
     this.emitProgress("Phase 1: 타입 정의 및 상수 파일 생성 중", 10)
 
     const [typesFile, configFile] = await Promise.all([
-      generateSingleFile(this.model, "src/types/index.ts", design.typeDefinitions, contractsDeps, assetManifestStr, 1),
-      generateSingleFile(this.model, "src/config/constants.ts", design.configConstants, contractsDeps, assetManifestStr, 1),
+      generateSingleFile(
+        this.model, "src/types/index.ts", design.typeDefinitions,
+        buildDependencies({ currentFilePath: "src/types/index.ts", contracts, foundationFiles: [] }),
+        assetManifestStr, 1
+      ),
+      generateSingleFile(
+        this.model, "src/config/constants.ts", design.configConstants,
+        buildDependencies({ currentFilePath: "src/config/constants.ts", contracts, foundationFiles: [] }),
+        assetManifestStr, 1
+      ),
     ])
 
     this.emitProgress("Phase 1: 생성 완료, 검증 중", 60)
