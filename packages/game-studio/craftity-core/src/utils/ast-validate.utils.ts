@@ -79,20 +79,14 @@ export async function validateAndFix(params: ValidateAndFixParams): Promise<Vali
       }
     }
 
-    // Too many errors = structural problem, skip fix attempts
-    const MAX_FIXABLE_ERRORS = 10
-    if (phaseErrors.length > MAX_FIXABLE_ERRORS) {
-      onProgress?.(`오류 ${phaseErrors.length}개 > 임계값 ${MAX_FIXABLE_ERRORS}, 수정 생략`)
-      return {
-        files: currentFiles,
-        validation: { passed: false, errors: phaseErrors, attempt: attempt + 1 },
-      }
-    }
-
-    // Fix each file with errors
-    onProgress?.(`${phaseErrors.length}개 오류 수정 중 (시도 ${attempt + 1})`)
-
+    // Fix files with errors — prioritize by error count, limit to 5 files per attempt
     const errorFilePaths = [...new Set(phaseErrors.map((e) => e.file))]
+      .map((fp) => ({ path: fp, count: phaseErrors.filter((e) => e.file === fp).length }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5)
+      .map((f) => f.path)
+
+    onProgress?.(`${phaseErrors.length}개 오류 (${errorFilePaths.length}개 파일) 수정 중 (시도 ${attempt + 1})`)
 
     for (const filePath of errorFilePaths) {
       const fileErrors = phaseErrors.filter((e) => e.file === filePath)
