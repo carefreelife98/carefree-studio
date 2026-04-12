@@ -4,6 +4,7 @@ import { BaseNode } from "./base.node.js"
 import { createLlmModel, type LlmModel } from "../llm/factory.js"
 import { validateAndFix } from "../utils/ast-validate.utils.js"
 import { generateSingleFile } from "../utils/generate-file.utils.js"
+import { buildDependencies } from "../utils/prompt-context.js"
 import type {
   NodeCompleteSummary,
   NodeEventEmitter,
@@ -63,23 +64,14 @@ export class GenerateEntryNode extends BaseNode<GenerateEntryInput, GenerateEntr
       "모든 씬을 import하여 scene 배열에 등록해야 한다.",
     ].join("\n")
 
-    const contractsText = contracts
-      .map((c) => `=== CONTRACT: ${c.path} ===\n${c.content}`)
-      .join("\n\n")
-
-    const prevDeps = previousFiles
-      .map((f) => `=== ${f.path} ===\n${f.content}`)
-      .join("\n\n")
-
-    const dependencies = [
-      "=== INTERFACE CONTRACTS (반드시 이 시그니처를 구현하세요) ===",
-      contractsText,
-      "=== IMPLEMENTATION REFERENCES ===",
-      prevDeps,
-    ].join("\n\n")
-
     const mainFile = await generateSingleFile(
-      this.model, "src/main.ts", mainDescription, dependencies, assetManifestStr, 4
+      this.model, "src/main.ts", mainDescription,
+      buildDependencies({
+        currentFilePath: "src/main.ts",
+        contracts,
+        foundationFiles: previousFiles.filter((f) => f.path.startsWith("src/types/") || f.path.startsWith("src/config/")),
+      }),
+      assetManifestStr, 4
     )
 
     this.emitProgress("Phase 4: 생성 완료, 검증 중", 60)
