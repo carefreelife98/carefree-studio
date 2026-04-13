@@ -104,4 +104,41 @@ describe("buildDependencies", () => {
     })
     expect(result).not.toContain("[CONSTRAINTS]")
   })
+
+  it("includes SCAFFOLD section when scaffold is provided", () => {
+    const scaffold = `import Phaser from 'phaser';
+import { BattleService } from '../services/BattleService.js';
+
+export class GameScene extends Phaser.Scene {
+  private readonly battleService: BattleService = new BattleService();
+
+  create(): void {
+    // TODO: implement
+  }
+}`
+    const result = buildDependencies({
+      currentFilePath: "src/scenes/GameScene.ts",
+      contracts: mockContracts,
+      foundationFiles: mockFoundationFiles,
+      scaffold,
+    })
+    expect(result).toContain("[SCAFFOLD]")
+    expect(result).toContain("import { BattleService }")
+    expect(result).toContain("아래 코드를 기반으로 완성하세요")
+  })
+
+  it("places SCAFFOLD after YOUR CONTRACT and before PROJECT CONTRACTS", () => {
+    const scaffold = "export class GameScene extends Phaser.Scene {}"
+    const result = buildDependencies({
+      currentFilePath: "src/scenes/GameScene.ts",
+      contracts: mockContracts,
+      foundationFiles: mockFoundationFiles,
+      scaffold,
+    })
+    const contractIdx = result.indexOf("[YOUR CONTRACT]")
+    const scaffoldIdx = result.indexOf("[SCAFFOLD]")
+    const projectIdx = result.indexOf("[PROJECT CONTRACTS]")
+    expect(scaffoldIdx).toBeGreaterThan(contractIdx)
+    expect(scaffoldIdx).toBeLessThan(projectIdx)
+  })
 })

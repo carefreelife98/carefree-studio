@@ -23,6 +23,8 @@ interface BuildDependenciesOptions {
   samePhaseFiles?: GeneratedFile[]
   /** Whether the project has services (triggers delegation constraint) */
   hasServices?: boolean
+  /** Scaffold code to complete (placed after YOUR CONTRACT, before PROJECT CONTRACTS) */
+  scaffold?: string
 }
 
 /**
@@ -30,7 +32,7 @@ interface BuildDependenciesOptions {
  * 4 sections: YOUR CONTRACT / PROJECT CONTRACTS / FOUNDATION CODE / CONSTRAINTS
  */
 export function buildDependencies(options: BuildDependenciesOptions): string {
-  const { currentFilePath, contracts, foundationFiles, samePhaseFiles, hasServices } = options
+  const { currentFilePath, contracts, foundationFiles, samePhaseFiles, hasServices, scaffold } = options
   const sections: string[] = []
 
   // Section 1: YOUR CONTRACT
@@ -42,6 +44,22 @@ export function buildDependencies(options: BuildDependenciesOptions): string {
       "아래 시그니처를 정확히 구현하세요. 메서드명, 파라미터 타입, 반환 타입을 변경하지 마세요.",
       "",
       myContract,
+    ].join("\n"))
+  }
+
+  // Section 1.5: SCAFFOLD
+  if (scaffold) {
+    sections.push([
+      "[SCAFFOLD]",
+      "아래 코드를 기반으로 완성하세요.",
+      "import문과 class 선언은 절대 변경하지 마세요.",
+      "service 프로퍼티는 이미 인스턴스화되어 있으니 this.{serviceName}으로 사용하세요.",
+      "각 메서드의 TODO 주석을 실제 구현으로 교체하세요.",
+      "필요한 private 메서드를 자유롭게 추가할 수 있습니다.",
+      "",
+      "```typescript",
+      scaffold,
+      "```",
     ].join("\n"))
   }
 
