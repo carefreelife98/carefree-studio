@@ -61,6 +61,7 @@ describe("GenerateObjectsNode", () => {
       assets: mockAssets,
       foundationFiles,
       contracts: [],
+      scaffolds: [],
     })
 
     expect(result.files).toHaveLength(2)
@@ -78,6 +79,7 @@ describe("GenerateObjectsNode", () => {
       assets: mockAssets,
       foundationFiles,
       contracts: [],
+      scaffolds: [],
     })
 
     expect(result.files).toHaveLength(0)

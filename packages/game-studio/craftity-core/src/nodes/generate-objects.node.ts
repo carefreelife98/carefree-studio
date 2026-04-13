@@ -21,6 +21,7 @@ export interface GenerateObjectsInput {
   assets: AssetManifest
   foundationFiles: GeneratedFile[]
   contracts: GeneratedFile[]
+  scaffolds: GeneratedFile[]
 }
 
 export interface GenerateObjectsOutput {
@@ -45,7 +46,7 @@ export class GenerateObjectsNode extends BaseNode<GenerateObjectsInput, Generate
   }
 
   protected async process(input: GenerateObjectsInput): Promise<GenerateObjectsOutput> {
-    const { design, assets, foundationFiles, contracts } = input
+    const { design, assets, foundationFiles, contracts, scaffolds } = input
     const assetManifestStr = JSON.stringify(assets, null, 2)
 
     if (design.objects.length === 0) {
@@ -56,20 +57,16 @@ export class GenerateObjectsNode extends BaseNode<GenerateObjectsInput, Generate
 
     const objectFiles = await Promise.all(
       design.objects.map((obj) => {
+        const filePath = `src/objects/${obj.name}.ts`
+        const scaffold = scaffolds.find((s) => s.path === filePath)?.content
         const deps = buildDependencies({
-          currentFilePath: `src/objects/${obj.name}.ts`,
+          currentFilePath: filePath,
           contracts,
           foundationFiles,
           hasServices: design.services.length > 0,
+          scaffold,
         })
-        return generateSingleFile(
-          this.model,
-          `src/objects/${obj.name}.ts`,
-          obj.description,
-          deps,
-          assetManifestStr,
-          2
-        )
+        return generateSingleFile(this.model, filePath, obj.description, deps, assetManifestStr, 2)
       })
     )
 

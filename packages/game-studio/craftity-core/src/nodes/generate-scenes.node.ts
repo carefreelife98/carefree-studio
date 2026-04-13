@@ -24,6 +24,7 @@ export interface GenerateScenesInput {
   /** All files from previous phases (foundations + objects) */
   previousFiles: GeneratedFile[]
   contracts: GeneratedFile[]
+  scaffolds: GeneratedFile[]
 }
 
 export interface GenerateScenesOutput {
@@ -48,7 +49,7 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
   }
 
   protected async process(input: GenerateScenesInput): Promise<GenerateScenesOutput> {
-    const { prd, design, assets, previousFiles, contracts } = input
+    const { prd, design, assets, previousFiles, contracts, scaffolds } = input
     const assetManifestStr = JSON.stringify(assets, null, 2)
 
     this.emitProgress("Phase 3: 씬 파일 순차 생성 중", 5)
@@ -62,6 +63,7 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
     let accumulatedSceneFiles: GeneratedFile[] = []
 
     // Fixed scenes: Boot → Menu → Game (sequential — each depends on previous)
+    const bootScaffold = scaffolds.find((s) => s.path === "src/scenes/BootScene.ts")?.content
     const bootFile = await generateSingleFile(
       this.model, "src/scenes/BootScene.ts",
       "BootScene: 게임 초기화 씬. 기하 도형으로 애셋 생성 후 MenuScene으로 전환한다.",
@@ -71,6 +73,7 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
         foundationFiles: foundations,
         samePhaseFiles: accumulatedSceneFiles,
         hasServices,
+        scaffold: bootScaffold,
       }),
       assetManifestStr, 3
     )
@@ -78,6 +81,7 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
     accumulatedSceneFiles = [...accumulatedSceneFiles, bootFile]
     this.emitProgress("Phase 3: BootScene 생성됨", 20)
 
+    const menuScaffold = scaffolds.find((s) => s.path === "src/scenes/MenuScene.ts")?.content
     const menuFile = await generateSingleFile(
       this.model, "src/scenes/MenuScene.ts",
       "MenuScene: 타이틀과 시작 버튼을 표시하는 메뉴 씬. 버튼 클릭 시 GameScene으로 전환한다.",
@@ -87,6 +91,7 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
         foundationFiles: foundations,
         samePhaseFiles: accumulatedSceneFiles,
         hasServices,
+        scaffold: menuScaffold,
       }),
       assetManifestStr, 3
     )
@@ -102,6 +107,7 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
       "게임 종료 시 MenuScene 또는 다음 씬으로 전환한다.",
     ].join("\n")
 
+    const gameScaffold = scaffolds.find((s) => s.path === "src/scenes/GameScene.ts")?.content
     const gameFile = await generateSingleFile(
       this.model, "src/scenes/GameScene.ts",
       gameSceneDescription,
@@ -111,6 +117,7 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
         foundationFiles: foundations,
         samePhaseFiles: accumulatedSceneFiles,
         hasServices,
+        scaffold: gameScaffold,
       }),
       assetManifestStr, 3
     )
@@ -123,15 +130,18 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
 
     for (let i = 0; i < additionalScenes.length; i++) {
       const scene = additionalScenes[i]
+      const sceneFilePath = `src/scenes/${scene.name}.ts`
+      const sceneScaffold = scaffolds.find((s) => s.path === sceneFilePath)?.content
       const file = await generateSingleFile(
-        this.model, `src/scenes/${scene.name}.ts`,
+        this.model, sceneFilePath,
         scene.description,
         buildDependencies({
-          currentFilePath: `src/scenes/${scene.name}.ts`,
+          currentFilePath: sceneFilePath,
           contracts,
           foundationFiles: foundations,
           samePhaseFiles: accumulatedSceneFiles,
           hasServices,
+          scaffold: sceneScaffold,
         }),
         assetManifestStr, 3
       )

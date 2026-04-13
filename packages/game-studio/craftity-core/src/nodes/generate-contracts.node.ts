@@ -3,7 +3,7 @@
 import { BaseNode } from "./base.node.js"
 import { createLlmModel, type LlmModel } from "../llm/factory.js"
 import { ContractsOutputSchema } from "../contracts/schema.js"
-import { renderAllContracts } from "../contracts/renderer.js"
+import { renderAllContracts, renderScaffold } from "../contracts/renderer.js"
 import { buildContractsSystemPrompt, buildContractsHumanPrompt } from "../contracts/prompt.js"
 import type {
   NodeCompleteSummary,
@@ -23,6 +23,7 @@ export interface GenerateContractsInput {
 
 export interface GenerateContractsOutput {
   contracts: GeneratedFile[]
+  scaffolds: GeneratedFile[]
   validation: ValidationResult
 }
 
@@ -63,6 +64,15 @@ export class GenerateContractsNode extends BaseNode<GenerateContractsInput, Gene
       // 2. 결정론적 렌더링 (LLM 개입 없음)
       const contracts = renderAllContracts(structured.files)
 
+      const scaffolds: GeneratedFile[] = structured.files
+        .map((file) => {
+          const scaffold = renderScaffold(file)
+          if (!scaffold) return null
+          const tsPath = file.path.replace(/\.d\.ts$/, ".ts")
+          return { path: tsPath, content: scaffold } as GeneratedFile
+        })
+        .filter((s): s is GeneratedFile => s !== null)
+
       this.emitProgress("계약 TSC 검증 중", 60 + attempt * 10)
 
       // 3. TSC 컴파일 검증
@@ -71,6 +81,7 @@ export class GenerateContractsNode extends BaseNode<GenerateContractsInput, Gene
         this.emitProgress("인터페이스 계약 생성 완료", 100)
         return {
           contracts,
+          scaffolds,
           validation: { passed: true, errors: [], attempt: attempt + 1 },
         }
       }

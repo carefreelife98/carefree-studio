@@ -21,6 +21,7 @@ export interface GenerateServicesInput {
   assets: AssetManifest
   foundationFiles: GeneratedFile[]
   contracts: GeneratedFile[]
+  scaffolds: GeneratedFile[]
 }
 
 export interface GenerateServicesOutput {
@@ -45,7 +46,7 @@ export class GenerateServicesNode extends BaseNode<GenerateServicesInput, Genera
   }
 
   protected async process(input: GenerateServicesInput): Promise<GenerateServicesOutput> {
-    const { design, assets, foundationFiles, contracts } = input
+    const { design, assets, foundationFiles, contracts, scaffolds } = input
 
     if (design.services.length === 0) {
       return { files: [], validation: { passed: true, errors: [], attempt: 1 } }
@@ -57,20 +58,16 @@ export class GenerateServicesNode extends BaseNode<GenerateServicesInput, Genera
 
     const serviceFiles = await Promise.all(
       design.services.map((svc) => {
+        const filePath = `src/services/${svc.name}.ts`
+        const scaffold = scaffolds.find((s) => s.path === filePath)?.content
         const deps = buildDependencies({
-          currentFilePath: `src/services/${svc.name}.ts`,
+          currentFilePath: filePath,
           contracts,
           foundationFiles,
+          scaffold,
         })
-        const serviceSpecificDeps = deps + "\n\n[CONSTRAINTS]\n이 파일은 순수 TypeScript 클래스입니다. Phaser를 import하지 마세요. src/types/index.ts의 타입만 import하세요."
-        return generateSingleFile(
-          this.model,
-          `src/services/${svc.name}.ts`,
-          svc.description,
-          serviceSpecificDeps,
-          assetManifestStr,
-          2
-        )
+        const serviceSpecificDeps = deps + "\n\n[CONSTRAINTS]\n이 파일은 순수 TypeScript 클래스입니다. Phaser를 import하지 마세요."
+        return generateSingleFile(this.model, filePath, svc.description, serviceSpecificDeps, assetManifestStr, 2)
       })
     )
 

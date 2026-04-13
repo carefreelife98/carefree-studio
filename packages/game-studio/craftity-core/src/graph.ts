@@ -41,6 +41,7 @@ const CraftityAnnotation = Annotation.Root({
   design: Annotation<ProjectDesign>,
   assets: Annotation<AssetManifest>,
   contracts: Annotation<GeneratedFile[]>,
+  scaffolds: Annotation<GeneratedFile[]>,
   contractValidation: Annotation<ValidationResult>,
   foundationFiles: Annotation<GeneratedFile[]>,
   foundationValidation: Annotation<ValidationResult>,
@@ -105,6 +106,7 @@ export function buildCraftityGraph(
       })
       return {
         contracts: result.contracts,
+        scaffolds: result.scaffolds,
         contractValidation: result.validation,
         llmCallCount: (state.llmCallCount ?? 0) + 1,
       }
@@ -127,6 +129,7 @@ export function buildCraftityGraph(
         assets: state.assets,
         foundationFiles: state.foundationFiles,
         contracts: state.contracts,
+        scaffolds: state.scaffolds,
       })
       return {
         serviceFiles: result.files,
@@ -140,6 +143,7 @@ export function buildCraftityGraph(
         assets: state.assets,
         foundationFiles: state.foundationFiles,
         contracts: state.contracts,
+        scaffolds: state.scaffolds,
       })
       return {
         objectFiles: result.files,
@@ -154,6 +158,7 @@ export function buildCraftityGraph(
         assets: state.assets,
         previousFiles: state.foundationFiles,
         contracts: state.contracts,
+        scaffolds: state.scaffolds,
       })
       return {
         sceneFiles: result.files,
