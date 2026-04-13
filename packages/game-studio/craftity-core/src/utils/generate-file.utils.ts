@@ -72,7 +72,10 @@ export async function generateSingleFile(
   phase: number
 ): Promise<GeneratedFile> {
   const systemPrompt = buildGenerateFilePrompt(phase, description, dependencies, assetManifest)
-  const humanMessage = `Generate the complete TypeScript source file for: ${filePath}\n\nOutput ONLY pure TypeScript code — no markdown code blocks, no backticks, no explanations.`
+  const hasScaffold = dependencies.includes("[SCAFFOLD]")
+  const humanMessage = hasScaffold
+    ? `Complete the scaffold code for: ${filePath}\n\nThe [SCAFFOLD] section contains the starting code. Keep ALL imports, class declaration, and service instances exactly as provided. Fill in the method bodies and add any needed private helper methods.\n\nOutput ONLY pure TypeScript code — no markdown code blocks, no backticks, no explanations.`
+    : `Generate the complete TypeScript source file for: ${filePath}\n\nOutput ONLY pure TypeScript code — no markdown code blocks, no backticks, no explanations.`
 
   const messages: (SystemMessage | HumanMessage | AIMessage)[] = [
     new SystemMessage(systemPrompt),

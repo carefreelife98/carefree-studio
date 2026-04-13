@@ -141,7 +141,7 @@ export function buildCraftityGraph(
       const result = await generateObjects.execute({
         design: state.design,
         assets: state.assets,
-        foundationFiles: state.foundationFiles,
+        foundationFiles: [...state.foundationFiles, ...state.serviceFiles],
         contracts: state.contracts,
         scaffolds: state.scaffolds,
       })
@@ -156,7 +156,7 @@ export function buildCraftityGraph(
         prd: state.parsedPrd,
         design: state.design,
         assets: state.assets,
-        previousFiles: state.foundationFiles,
+        previousFiles: [...state.foundationFiles, ...state.serviceFiles, ...state.objectFiles],
         contracts: state.contracts,
         scaffolds: state.scaffolds,
       })
@@ -170,7 +170,12 @@ export function buildCraftityGraph(
       const result = await generateEntry.execute({
         design: state.design,
         assets: state.assets,
-        previousFiles: state.foundationFiles,
+        previousFiles: [
+          ...state.foundationFiles,
+          ...state.serviceFiles,
+          ...state.objectFiles,
+          ...state.sceneFiles,
+        ],
         contracts: state.contracts,
       })
       return {
