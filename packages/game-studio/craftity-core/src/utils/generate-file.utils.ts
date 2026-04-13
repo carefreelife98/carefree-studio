@@ -27,33 +27,29 @@ export function extractTextContent(content: string | Array<Record<string, unknow
  * Checks both LangChain metadata and code completeness heuristics.
  */
 export function isTruncated(response: AIMessage, code: string): boolean {
-  // Check LangChain response metadata for finish_reason/stop_reason
   const meta = response.response_metadata as Record<string, unknown> | undefined
-  if (meta) {
-    const finishReason = meta.finish_reason ?? meta.stop_reason
-    if (finishReason === "length" || finishReason === "max_tokens") {
-      return true
-    }
+  const finishReason = meta?.finish_reason ?? meta?.stop_reason
+
+  // LLM explicitly says it hit token limit
+  if (finishReason === "length" || finishReason === "max_tokens") {
+    return true
   }
 
-  // Heuristic: code doesn't end with a balanced structure
+  // LLM says it finished normally — trust it, skip heuristics
+  if (finishReason === "end_turn" || finishReason === "stop") {
+    return false
+  }
+
+  // Unknown finish_reason — fall back to heuristics
   const trimmed = code.trimEnd()
   if (trimmed.length === 0) return false
 
-  // Count braces — if unbalanced, it's truncated
   let braceDepth = 0
   for (const ch of trimmed) {
     if (ch === "{") braceDepth++
     else if (ch === "}") braceDepth--
   }
   if (braceDepth > 0) return true
-
-  // Check if last line is a fragment (no semicolon, no brace, no comment)
-  const lastLine = trimmed.split("\n").pop()?.trim() ?? ""
-  if (lastLine.length > 0 && !lastLine.endsWith("}") && !lastLine.endsWith(";") &&
-      !lastLine.endsWith("*/") && !lastLine.endsWith("//") && lastLine !== "") {
-    return true
-  }
 
   return false
 }
