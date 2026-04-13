@@ -5,6 +5,7 @@ import { createLlmModel, type LlmModel } from "../llm/factory.js"
 import { ContractsOutputSchema } from "../contracts/schema.js"
 import { renderAllContracts, renderScaffold } from "../contracts/renderer.js"
 import { buildContractsSystemPrompt, buildContractsHumanPrompt } from "../contracts/prompt.js"
+import { logger } from "../logger.js"
 import type {
   NodeCompleteSummary,
   NodeEventEmitter,
@@ -72,6 +73,13 @@ export class GenerateContractsNode extends BaseNode<GenerateContractsInput, Gene
           return { path: tsPath, content: scaffold } as GeneratedFile
         })
         .filter((s): s is GeneratedFile => s !== null)
+
+      logger.info(`[contracts] Generated ${contracts.length} contracts, ${scaffolds.length} scaffolds`)
+      for (const s of scaffolds) {
+        const lines = s.content.split("\n").length
+        const hasServiceInstance = s.content.includes("private readonly")
+        logger.info(`[contracts] scaffold: ${s.path} | lines=${lines} | hasServiceInstance=${hasServiceInstance}`)
+      }
 
       this.emitProgress("계약 TSC 검증 중", 60 + attempt * 10)
 

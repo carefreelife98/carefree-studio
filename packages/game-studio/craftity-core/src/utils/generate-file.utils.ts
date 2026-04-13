@@ -3,6 +3,7 @@
 import { HumanMessage, SystemMessage, AIMessage } from "@langchain/core/messages"
 import { buildGenerateFilePrompt } from "../prompts/system-prompts.js"
 import { stripMarkdownCodeBlock, stripNonCodePreamble } from "./strip-markdown.js"
+import { logger } from "../logger.js"
 import type { LlmModel } from "../llm/factory.js"
 import type { GeneratedFile } from "@carefree-studio/shared"
 
@@ -73,6 +74,9 @@ export async function generateSingleFile(
 ): Promise<GeneratedFile> {
   const systemPrompt = buildGenerateFilePrompt(phase, description, dependencies, assetManifest)
   const hasScaffold = dependencies.includes("[SCAFFOLD]")
+
+  logger.info(`[generate] ${filePath} | scaffold=${hasScaffold} | phase=${phase}`)
+
   const humanMessage = hasScaffold
     ? `Complete the scaffold code for: ${filePath}\n\nThe [SCAFFOLD] section contains the starting code. Keep ALL imports, class declaration, and service instances exactly as provided. Fill in the method bodies and add any needed private helper methods.\n\nOutput ONLY pure TypeScript code — no markdown code blocks, no backticks, no explanations.`
     : `Generate the complete TypeScript source file for: ${filePath}\n\nOutput ONLY pure TypeScript code — no markdown code blocks, no backticks, no explanations.`
@@ -93,9 +97,18 @@ export async function generateSingleFile(
 
     fullCode += cleaned
 
-    if (!isTruncated(response, fullCode)) {
+    const meta = response.response_metadata as Record<string, unknown> | undefined
+    const finishReason = meta?.finish_reason ?? meta?.stop_reason ?? "unknown"
+    const lineCount = fullCode.split("\n").length
+    const truncated = isTruncated(response, fullCode)
+
+    logger.info(`[generate] ${filePath} | attempt=${attempt} | finish_reason=${String(finishReason)} | lines=${lineCount} | truncated=${truncated}`)
+
+    if (!truncated) {
       break
     }
+
+    logger.warn(`[generate] ${filePath} | TRUNCATED — continuing (${attempt + 1}/${MAX_CONTINUATIONS})`)
 
     if (attempt < MAX_CONTINUATIONS) {
       // Add the partial response and continuation prompt to the conversation
@@ -105,6 +118,14 @@ export async function generateSingleFile(
         "Output ONLY the remaining TypeScript code — no repetition of previous code, no explanations."
       ))
     }
+  }
+
+  const finalLines = fullCode.split("\n").length
+  const hasServiceImport = fullCode.includes("from '../services/") || fullCode.includes('from "../services/')
+  const hasInlineService = /^class \w+Service/m.test(fullCode) && filePath.includes("/scenes/")
+  logger.info(`[generate] ${filePath} DONE | lines=${finalLines} | hasServiceImport=${hasServiceImport} | hasInlineService=${hasInlineService}`)
+  if (hasInlineService) {
+    logger.warn(`[generate] ${filePath} — WARNING: scene contains inline service class definition, scaffold may have been ignored`)
   }
 
   return { path: filePath, content: fullCode }
