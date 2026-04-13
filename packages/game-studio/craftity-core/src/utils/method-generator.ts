@@ -23,14 +23,20 @@ export interface MethodSpec {
   returnType: string
 }
 
+// ── Section Markers ──
+
+const SECTION_MARKERS = {
+  FIELDS: "// --- FIELDS ---",
+  METHOD: "// --- METHOD ---",
+  HELPERS: "// --- HELPERS ---",
+} as const
+
 // ── Parser ──
 
 export function parseMethodResponse(raw: string, methodName: string): MethodResult {
   const cleaned = stripNonCodePreamble(stripMarkdownCodeBlock(raw)).trim()
 
-  const fieldsMarker = "// --- FIELDS ---"
-  const methodMarker = "// --- METHOD ---"
-  const helpersMarker = "// --- HELPERS ---"
+  const { FIELDS: fieldsMarker, METHOD: methodMarker, HELPERS: helpersMarker } = SECTION_MARKERS
 
   const hasMarkers = cleaned.includes(methodMarker)
 
@@ -92,8 +98,9 @@ export function assembleFile(scaffold: string, results: MethodResult[]): string 
   // 2. Replace each TODO method with the actual implementation
   for (const result of results) {
     if (!result.methodBody) continue
+    const escapedName = result.methodName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
     const todoPattern = new RegExp(
-      `([ \\t]*)${result.methodName}\\s*\\([^)]*\\)\\s*:\\s*\\S+\\s*\\{[\\s\\S]*?// TODO: implement[\\s\\S]*?\\}`,
+      `([ \\t]*)${escapedName}\\s*\\([^)]*\\)\\s*:\\s*[^{]+\\{[\\s\\S]*?// TODO: implement[\\s\\S]*?\\}`,
       "m"
     )
     const match = code.match(todoPattern)
@@ -171,16 +178,16 @@ export async function generateFileByMethods(
       "",
       "Return your response in this EXACT format:",
       "",
-      "// --- FIELDS ---",
+      SECTION_MARKERS.FIELDS,
       "(any private field declarations this method needs, e.g. private player!: Player;)",
       "(omit this section entirely if no fields needed)",
       "",
-      "// --- METHOD ---",
+      SECTION_MARKERS.METHOD,
       `${method.name}(${method.params}): ${method.returnType} {`,
       "  // your implementation",
       "}",
       "",
-      "// --- HELPERS ---",
+      SECTION_MARKERS.HELPERS,
       "(any private helper methods, omit this section entirely if none needed)",
       "",
       "Output ONLY TypeScript code with section markers. No explanations, no markdown.",

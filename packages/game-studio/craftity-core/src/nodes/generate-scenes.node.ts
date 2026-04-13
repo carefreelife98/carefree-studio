@@ -107,15 +107,15 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
     this.emitProgress("Phase 3: 씬 파일 순차 생성 중", 5)
 
     const hasServices = design.services.length > 0
-    // Extract only types+config from previousFiles for FOUNDATION CODE section
     const foundations = previousFiles.filter(
       (f) => f.path.startsWith("src/types/") || f.path.startsWith("src/config/")
     )
+    const scaffoldMap = new Map(scaffolds.map((s) => [s.path, s.content]))
     const sceneFiles: GeneratedFile[] = []
     let accumulatedSceneFiles: GeneratedFile[] = []
 
     // Fixed scenes: Boot → Menu → Game (sequential — each depends on previous)
-    const bootScaffold = scaffolds.find((s) => s.path === "src/scenes/BootScene.ts")?.content
+    const bootScaffold = scaffoldMap.get("src/scenes/BootScene.ts")
     const bootFile = await generateScene(
       this.model, "src/scenes/BootScene.ts",
       "BootScene: 게임 초기화 씬. 기하 도형으로 애셋 생성 후 MenuScene으로 전환한다.",
@@ -125,7 +125,7 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
     accumulatedSceneFiles = [...accumulatedSceneFiles, bootFile]
     this.emitProgress("Phase 3: BootScene 생성됨", 20)
 
-    const menuScaffold = scaffolds.find((s) => s.path === "src/scenes/MenuScene.ts")?.content
+    const menuScaffold = scaffoldMap.get("src/scenes/MenuScene.ts")
     const menuFile = await generateScene(
       this.model, "src/scenes/MenuScene.ts",
       "MenuScene: 타이틀과 시작 버튼을 표시하는 메뉴 씬. 버튼 클릭 시 GameScene으로 전환한다.",
@@ -143,7 +143,7 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
       "게임 종료 시 MenuScene 또는 다음 씬으로 전환한다.",
     ].join("\n")
 
-    const gameScaffold = scaffolds.find((s) => s.path === "src/scenes/GameScene.ts")?.content
+    const gameScaffold = scaffoldMap.get("src/scenes/GameScene.ts")
     const gameFile = await generateScene(
       this.model, "src/scenes/GameScene.ts",
       gameSceneDescription,
@@ -159,7 +159,7 @@ export class GenerateScenesNode extends BaseNode<GenerateScenesInput, GenerateSc
     for (let i = 0; i < additionalScenes.length; i++) {
       const scene = additionalScenes[i]
       const sceneFilePath = `src/scenes/${scene.name}.ts`
-      const sceneScaffold = scaffolds.find((s) => s.path === sceneFilePath)?.content
+      const sceneScaffold = scaffoldMap.get(sceneFilePath)
       const file = await generateScene(
         this.model, sceneFilePath, scene.description,
         sceneScaffold, contracts, foundations, accumulatedSceneFiles, hasServices, assetManifestStr
