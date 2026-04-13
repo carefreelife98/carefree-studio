@@ -1,6 +1,6 @@
 // src/utils/generate-file.utils.ts
 
-import { HumanMessage, SystemMessage } from "@langchain/core/messages"
+import { HumanMessage, SystemMessage, AIMessage } from "@langchain/core/messages"
 import { buildGenerateFilePrompt } from "../prompts/system-prompts.js"
 import { stripMarkdownCodeBlock, stripNonCodePreamble } from "./strip-markdown.js"
 import type { LlmModel } from "../llm/factory.js"
@@ -22,8 +22,46 @@ export function extractTextContent(content: string | Array<Record<string, unknow
 }
 
 /**
+ * Detects if the LLM response was truncated (hit token limit).
+ * Checks both LangChain metadata and code completeness heuristics.
+ */
+export function isTruncated(response: AIMessage, code: string): boolean {
+  // Check LangChain response metadata for finish_reason/stop_reason
+  const meta = response.response_metadata as Record<string, unknown> | undefined
+  if (meta) {
+    const finishReason = meta.finish_reason ?? meta.stop_reason
+    if (finishReason === "length" || finishReason === "max_tokens") {
+      return true
+    }
+  }
+
+  // Heuristic: code doesn't end with a balanced structure
+  const trimmed = code.trimEnd()
+  if (trimmed.length === 0) return false
+
+  // Count braces — if unbalanced, it's truncated
+  let braceDepth = 0
+  for (const ch of trimmed) {
+    if (ch === "{") braceDepth++
+    else if (ch === "}") braceDepth--
+  }
+  if (braceDepth > 0) return true
+
+  // Check if last line is a fragment (no semicolon, no brace, no comment)
+  const lastLine = trimmed.split("\n").pop()?.trim() ?? ""
+  if (lastLine.length > 0 && !lastLine.endsWith("}") && !lastLine.endsWith(";") &&
+      !lastLine.endsWith("*/") && !lastLine.endsWith("//") && lastLine !== "") {
+    return true
+  }
+
+  return false
+}
+
+const MAX_CONTINUATIONS = 3
+
+/**
  * Generates a single TypeScript source file using an LLM.
- * Shared by all generation nodes.
+ * Automatically continues generation if the output is truncated.
  */
 export async function generateSingleFile(
   model: LlmModel,
@@ -34,13 +72,37 @@ export async function generateSingleFile(
   phase: number
 ): Promise<GeneratedFile> {
   const systemPrompt = buildGenerateFilePrompt(phase, description, dependencies, assetManifest)
-  const response = await model.invoke([
-    new SystemMessage(systemPrompt),
-    new HumanMessage(
-      `Generate the complete TypeScript source file for: ${filePath}\n\nOutput ONLY pure TypeScript code — no markdown code blocks, no backticks, no explanations.`
-    ),
-  ])
+  const humanMessage = `Generate the complete TypeScript source file for: ${filePath}\n\nOutput ONLY pure TypeScript code — no markdown code blocks, no backticks, no explanations.`
 
-  const raw = extractTextContent(response.content as string | Array<Record<string, unknown>>)
-  return { path: filePath, content: stripNonCodePreamble(stripMarkdownCodeBlock(raw)) }
+  const messages: (SystemMessage | HumanMessage | AIMessage)[] = [
+    new SystemMessage(systemPrompt),
+    new HumanMessage(humanMessage),
+  ]
+
+  let fullCode = ""
+
+  for (let attempt = 0; attempt <= MAX_CONTINUATIONS; attempt++) {
+    const response = await model.invoke(messages)
+    const raw = extractTextContent(response.content as string | Array<Record<string, unknown>>)
+    const cleaned = attempt === 0
+      ? stripNonCodePreamble(stripMarkdownCodeBlock(raw))
+      : stripNonCodePreamble(stripMarkdownCodeBlock(raw))
+
+    fullCode += cleaned
+
+    if (!isTruncated(response, fullCode)) {
+      break
+    }
+
+    if (attempt < MAX_CONTINUATIONS) {
+      // Add the partial response and continuation prompt to the conversation
+      messages.push(new AIMessage(raw))
+      messages.push(new HumanMessage(
+        "The code was cut off. Continue EXACTLY from where you stopped. " +
+        "Output ONLY the remaining TypeScript code — no repetition of previous code, no explanations."
+      ))
+    }
+  }
+
+  return { path: filePath, content: fullCode }
 }
