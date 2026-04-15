@@ -155,6 +155,15 @@ export async function generateFileByMethods(
 ): Promise<GeneratedFile> {
   logger.info(`[method-gen] ${filePath} | methods=${methods.map((m) => m.name).join(",")}`)
 
+  // Cache the constant parts of the prompt (contracts + foundations don't change between methods)
+  const cachedDeps = buildDependencies({
+    currentFilePath: filePath,
+    contracts,
+    foundationFiles,
+    samePhaseFiles,
+    hasServices,
+  })
+
   const results: MethodResult[] = []
   let accumulatedCode = ""
 
@@ -166,10 +175,7 @@ export async function generateFileByMethods(
       description,
       scaffold,
       method,
-      contracts,
-      foundationFiles,
-      samePhaseFiles,
-      hasServices,
+      cachedDeps,
       previousMethods: accumulatedCode,
     })
 
@@ -227,13 +233,10 @@ function buildMethodContext(options: {
   description: string
   scaffold: string
   method: MethodSpec
-  contracts: GeneratedFile[]
-  foundationFiles: GeneratedFile[]
-  samePhaseFiles?: GeneratedFile[]
-  hasServices?: boolean
+  cachedDeps: string
   previousMethods: string
 }): string {
-  const { filePath, description, scaffold, method, contracts, foundationFiles, samePhaseFiles, hasServices, previousMethods } = options
+  const { filePath, description, scaffold, method, cachedDeps, previousMethods } = options
 
   const sections: string[] = []
 
@@ -260,14 +263,7 @@ function buildMethodContext(options: {
     ].join("\n"))
   }
 
-  const deps = buildDependencies({
-    currentFilePath: filePath,
-    contracts,
-    foundationFiles,
-    samePhaseFiles,
-    hasServices,
-  })
-  sections.push(deps)
+  sections.push(cachedDeps)
 
   return sections.join("\n\n")
 }

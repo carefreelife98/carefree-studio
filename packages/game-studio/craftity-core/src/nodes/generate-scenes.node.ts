@@ -23,7 +23,7 @@ function getMethodsFromContracts(contracts: GeneratedFile[], tsFilePath: string)
   const contract = contracts.find((c) => c.path === dtsPath)
   if (!contract) return null
 
-  const methodPattern = /^\s+(\w+)\(([^)]*)\):\s*(.+)$/gm
+  const methodPattern = /^\s+(\w+)\(([^)]*)\):\s*([^\n;/]+)/gm
   const methods: { name: string; params: string; returnType: string }[] = []
   let match
   while ((match = methodPattern.exec(contract.content)) !== null) {
