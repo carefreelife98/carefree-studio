@@ -1,10 +1,10 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "ui": "tui",
+  "ui": "stream",
   "tasks": {
     "dev": {
       "cache": false,
-      "interactive": true
+      "persistent": true
     },
     "build": {
       "dependsOn": ["^build"],
